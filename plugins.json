@@ -1,0 +1,494 @@
+[
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/Eporner.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "Eporner",
+        "internalName": "Eporner",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Eporner videos via its public API, direct MP4 up to 1440p.",
+        "fileSize": 19213,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=eporner.com&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-f290396bc2a7d0518c5a690af7e205809e46cbd1c83da8ea18e520f892478cb3",
+        "jarFileSize": 70246,
+        "jarUrl": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/Eporner.jar",
+        "jarHash": "sha256-836c305305bed8cd6ca37d6e992382b02ad9e4f20e7b6a5324bd271acf9d7cb9"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/FreePornVideos.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "FreePornVideos",
+        "internalName": "FreePornVideos",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Full-length free porn videos with direct MP4 sources.",
+        "fileSize": 19176,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=freepornvideos.xxx&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-e9abe9ee4e12828e967b68ffb553a2033c1fa5311235f4edd3421e872e4d6298",
+        "jarFileSize": 71956,
+        "jarUrl": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/FreePornVideos.jar",
+        "jarHash": "sha256-db105992dac1a0c0311075f1057caf957f1d268bba087866277448d9d3904156"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/Hanime.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "Hanime",
+        "internalName": "Hanime",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Hentai from hanime.tv. HLS streams up to 720p, with Pixeldrain MP4 mirrors.",
+        "fileSize": 46151,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=hanime.tv&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-c631506b92ffdee3d1301c74f494fa89452a73415afc07c3de08ab873d7b5943",
+        "jarFileSize": 214492,
+        "jarUrl": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/Hanime.jar",
+        "jarHash": "sha256-f241f007bd6d98b23094c2c2d76970e5bd983fc1b4e026d06c4b69e3291208f6"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/HentaiHaven.cs3",
+        "status": 1,
+        "version": 2,
+        "name": "HentaiHaven",
+        "internalName": "HentaiHaven",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Hentai from hentaihaven.xxx. HLS streams up to 1080p (VP9), with multi-language subtitles on newer uploads.",
+        "fileSize": 47528,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=hentaihaven.xxx&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-7e1cae849ce82015413501e6e4fc6c58590d3d046b82d89f6c0f00aa2106b6a1",
+        "jarFileSize": 241146,
+        "jarUrl": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/HentaiHaven.jar",
+        "jarHash": "sha256-eec80d2bd29ce64f31a0340141051ccbc12e3ee1ff91707c52eb0cf9751e4493"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/HentaiMama.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "HentaiMama",
+        "internalName": "HentaiMama",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Hentai from hentaimama.io. Direct MP4 (1080p/720p/480p) and HLS mirrors.",
+        "fileSize": 26450,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=hentaimama.io&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-1b656e211d75a94fc40a73df21549aa1dac5c5381d534e7000ae50e4359f6a0c",
+        "jarFileSize": 108223,
+        "jarUrl": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/HentaiMama.jar",
+        "jarHash": "sha256-56f8629b3f74995653865b4e8d55e5db3e79f444392d045951670f9ae6a707a6"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/Hentaverse.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "Hentaverse",
+        "internalName": "Hentaverse",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Hentai series from hentaverse.com. First-party HLS up to 1080p with MP4 renditions and VTT subtitles.",
+        "fileSize": 38764,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=hentaverse.com&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-8211fe07708448e9da335cf3bbf476a5583707d2a044048b88f52c348611d57e",
+        "jarFileSize": 187575,
+        "jarUrl": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/Hentaverse.jar",
+        "jarHash": "sha256-64ee11d97919b8cb9d923618fa3fa6b0712391f0413f4022b84ca55b53ad847b"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/HStream.cs3",
+        "status": 1,
+        "version": 2,
+        "name": "HStream",
+        "internalName": "HStream",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Hentai from hstream.moe. DASH streams up to 4K (1080p and 4K are AV1, shown only on devices with an AV1 decoder), H.264 720p MP4 and English ASS subtitles.",
+        "fileSize": 30600,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=hstream.moe&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-b54caaf3d07bfaf5ef012be5feef08371eac32d7788946a1a907dcc215f80f26",
+        "jarFileSize": 118802,
+        "jarUrl": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/HStream.jar",
+        "jarHash": "sha256-5d2edd9175bed4d184d5620f84eefce9d618094ed8333c43dccb4c51c0f43246"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/JavCC.cs3",
+        "status": 1,
+        "version": 2,
+        "name": "JavCC",
+        "internalName": "JavCC",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Censored, Reducing Mosaic and English-subtitled JAV from javcc.me, 720p HLS. Plays the site's default server only (its WS, 4F and HV servers are not supported).",
+        "fileSize": 21494,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=javcc.me&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-18dfbff4b8503d3d1529683cc1da7c9e592d76103847d0c0260153199f070d49"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/JavExtractors.cs3",
+        "status": 1,
+        "version": 30,
+        "name": "JavExtractors",
+        "internalName": "JavExtractors",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Host and JAV page extractors for the NSFW sources",
+        "fileSize": 96999,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "Others"
+        ],
+        "apiVersion": 1,
+        "fileHash": "sha256-77b548cc14ee010ad0fa2048e1c93764d59928d616119827230671c037d360ea"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/JavFc2.cs3",
+        "status": 1,
+        "version": 12,
+        "name": "JavFc2",
+        "internalName": "JavFc2",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "JAVFC2.XYZ a site watch Free All Best JAV FC2PPV Online HD Porn Streaming, FC2 PPV AMATER PORN, FC2 PPV Sex Video, Free Japanese Porn with English subtitles",
+        "fileSize": 18124,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://img.javfc2vid.top/image/javfc2.xyz/uploads/system_logo/logo.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-543eb34fa5e60ebe2c5813238268135adeddd952b94f59073b648e45b301d424",
+        "jarFileSize": 65165,
+        "jarUrl": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/JavFc2.jar",
+        "jarHash": "sha256-7b7a5a24088ec9c8d0539cde0d3a865fe22cc550bdbfd1da9379b7bcf02dc83b"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/JavHdz.cs3",
+        "status": 1,
+        "version": 18,
+        "name": "JavHdz",
+        "internalName": "JavHdz",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Japanese Adult Video from Vietnam Server",
+        "fileSize": 55266,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://javhdz.tv/favicon.ico",
+        "apiVersion": 1,
+        "fileHash": "sha256-a1ba3d0585f2236439eda0d05af4eb693e0f12d57b335dd8315aa618caa17db2"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/JavStream.cs3",
+        "status": 1,
+        "version": 14,
+        "name": "JavStream",
+        "internalName": "JavStream",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "#1 best extension for JAV: JavDB catalog, played from SexTB, Javtiful, MissAV, JavGG, SupJav, JavFC2, JavHD, LtxJav and your MyPikPak share at once. Requires the JavExtractors plugin; MyPikPak links need the API key set in the MyPikPak plugin.",
+        "fileSize": 101761,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://javdb.com/&size=128",
+        "apiVersion": 1,
+        "fileHash": "sha256-71e597053144d0c19c9331f77844ca93f4cb577e660446d7a5cf9d6c4dbbba31"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/Javtiful.cs3",
+        "status": 1,
+        "version": 16,
+        "name": "Javtiful",
+        "internalName": "Javtiful",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Watch more than 60,000 Full HD JAV Online For Free at Javtiful. Requires the JavExtractors plugin.",
+        "fileSize": 14538,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://javtiful.com/main&size=128",
+        "apiVersion": 1,
+        "fileHash": "sha256-fb99ebc316a36d93422b68eba5faa902afdf9b9c9518bb328c4dc548834245ec"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/LtxJav.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "LtxJav",
+        "internalName": "LtxJav",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "JAV from LtxJav: Jasna LTX restored titles, uncensored, Korean, Chinese, drama and amateur, with studio, tag and idol data. HLS plays without extra plugins; English subtitles from SubtitleCat when JavExtractors is installed.",
+        "fileSize": 26755,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=ltxjav.com&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-b777bbdd7d7350a33ac687869b0c2ba87bb49c743296cd0406d5e0de9a2b102e"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/MissAV.cs3",
+        "status": 1,
+        "version": 6,
+        "name": "MissAV",
+        "internalName": "MissAV",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Best Japan AV porn site, free forever, high speed, no lag, over 100,000 videos with daily update. Requires the JavExtractors plugin.",
+        "fileSize": 13089,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://missav.ws/missav/logo-square.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-b05d419134517c543fe783c24a04d6575028d82ea6e0aedbe5dfbea26532f5f8"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/MyPikPak.cs3",
+        "status": 1,
+        "version": 9,
+        "name": "MyPikPak",
+        "internalName": "MyPikPak",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "98Tang PikPak: the JAV LTX 98Tang PikPak share, played in full through your mypikpak-proxy Worker. Covers, actresses, studios and ratings come from the share's own catalog JSON. Needs the proxy API key (settings).",
+        "fileSize": 99498,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=mypikpak.com&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-28b8510052277a7d5fe3a4f355a72f792e4531cf503559aee8007b86271a4ac9"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/MyPikPakLtx.cs3",
+        "status": 1,
+        "version": 2,
+        "name": "MyPikPakLtx",
+        "internalName": "MyPikPakLtx",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "JAV-LTX collection PikPak share (actress folders, 5,000+ restored videos), played in full through your mypikpak-proxy Worker. Browse by actress, search by name or video code. Uses the proxy URL and API key set in the 98Tang PikPak plugin (or here).",
+        "fileSize": 111411,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=mypikpak.com&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-2d99d681655ab46ca66aa0bfc7aa60e2dd43b32d0c81baf79b6b489768ef44b0"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/PornHoarder.cs3",
+        "status": 1,
+        "version": 1,
+        "name": "PornHoarder",
+        "internalName": "PornHoarder",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Video search engine over DoodStream, LuluStream, Voe and StreamWish uploads. Install JavExtractors too: some hosts need it. After many plays in a short time the site asks for a captcha and no links show; wait a while and try again.",
+        "fileSize": 21541,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=pornhoarder.org&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-23e374562a6152270a10c3096ed557ed1a6e4ef59a74ca939f274e5b660c6c05",
+        "jarFileSize": 83460,
+        "jarUrl": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/PornHoarder.jar",
+        "jarHash": "sha256-ff1d67559d540bd65c46bec2cfa1a762cf4d8b0d325ac16b0a9af1652aab271a"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/Pornhub.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "Pornhub",
+        "internalName": "Pornhub",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Pornhub videos with signed HLS and MP4 sources.",
+        "fileSize": 21432,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=pornhub.com&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-2362220d767e720ae565807333184b854b821204706dc4508418344fa65413f3",
+        "jarFileSize": 76819,
+        "jarUrl": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/Pornhub.jar",
+        "jarHash": "sha256-82e33add9b32397303163b75fa103d5fb9820e4507f9ef59156319ab5490f423"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/SexTB.cs3",
+        "status": 1,
+        "version": 11,
+        "name": "SexTB",
+        "internalName": "SexTB",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "The Best Free JAV online, JAV DVD online, Stream JAV Online High Quality always updated daily. Requires the JavExtractors plugin.",
+        "fileSize": 29610,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://sextb.net/&size=128",
+        "apiVersion": 1,
+        "fileHash": "sha256-df8b8cdaeca3a62da12c36d540132887bb1559209e57098fc99f290187fdb2b1"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/SupJav.cs3",
+        "status": 1,
+        "version": 1,
+        "name": "SupJav",
+        "internalName": "SupJav",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Censored, uncensored, amateur and subtitled JAV from SupJav, up to 1080p HLS. Plays the site's Vidara, EarnVids, LuluStream and VOE servers (older posts: FC2Stream, StreamTape). Requires the JavExtractors plugin for all but VOE and StreamTape.",
+        "fileSize": 24008,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=supjav.com&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-7d3ee8378a6d38092368220529968711e5f5a97ba16ed4377e2aa4241c0eeff5"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/XHamster.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "XHamster",
+        "internalName": "XHamster",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "xHamster free adult videos.",
+        "fileSize": 25131,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=xhamster.com&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-a3638dbca636a6d07db3a9c809893e3b797740d45d7b23ebed7ee9c5991700b8",
+        "jarFileSize": 97321,
+        "jarUrl": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/XHamster.jar",
+        "jarHash": "sha256-cf71eed9ce8862991a81e877a29be017ab857c90421c0ead8067b848b8bda0dc"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/NropVox/cloudstream-extensions-nropvox/builds/XPrimeHub.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "XPrimeHub",
+        "internalName": "XPrimeHub",
+        "authors": [
+            "NropVox"
+        ],
+        "description": "Indian OTT web series (ULLU, NeonX, MoodX, Atrangii\u2026) and adult films from XPrimeHub. Streams V-Cloud, HubCloud and V-Drive mirrors; G-Direct and 10Gbps as download-only links.",
+        "fileSize": 57084,
+        "repositoryUrl": "https://github.com/NropVox/cloudstream-extensions-nropvox",
+        "language": "en",
+        "tvTypes": [
+            "NSFW"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=xprimehub.rest&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-9784152eb8199d7bb06a4b310bdbc450b75f86cc20b439db16161c1db7ad6ffc"
+    }
+]

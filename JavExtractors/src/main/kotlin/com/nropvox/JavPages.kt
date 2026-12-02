@@ -241,7 +241,6 @@ class MissAVPage : ExtractorApi() {
     override val requiresReferer = false
 
     private val cloudflareInterceptor = CloudflareKiller()
-    private val playlistIdPattern = Regex("/([a-f0-9\\-]{36})/")
 
     override suspend fun getUrl(
         url: String,
@@ -250,7 +249,11 @@ class MissAVPage : ExtractorApi() {
         callback: (ExtractorLink) -> Unit
     ) {
         val res = app.get(url, interceptor = cloudflareInterceptor)
-        val playlistId = playlistIdPattern.find(getAndUnpack(res.text))?.groupValues?.get(1) ?: return
+        val scripts = res.document.select("script").map { it.data() }
+        val playerSources = scripts.flatMap { script ->
+            listOf(script, runCatching { getAndUnpack(script) }.getOrDefault(""))
+        }
+        val playlist = MissAVPlayerParser.playlist(playerSources) ?: return
 
         runAllAsync(
             {
@@ -259,12 +262,10 @@ class MissAVPage : ExtractorApi() {
                 }
             },
             {
-                generateM3u8(
-                    source = name,
-                    streamUrl = "https://surrit.com/$playlistId/playlist.m3u8",
-                    referer = mainUrl,
-                    headers = mapOf("Referer" to mainUrl)
-                ).forEach(callback)
+                callback(newExtractorLink(name, name, playlist) {
+                    this.referer = "$mainUrl/"
+                    this.type = ExtractorLinkType.M3U8
+                })
             }
         )
     }

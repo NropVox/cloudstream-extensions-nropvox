@@ -1,0 +1,83 @@
+package com.nropvox
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class JavtifulPlaybackParserTest {
+    private val mapper = ObjectMapper()
+    private val pageUrl = "https://javtiful.com/video/123/example"
+
+    @Test
+    fun parsesLegacyTicketAndTokenizedPlaybackConfigs() {
+        val legacy = mapper.readTree("""{"endpoint":"/video/123/playback","ticket":"signed-ticket"}""")
+        val tokenized = mapper.readTree("""{"endpoint":"/playback/token=abc123"}""")
+
+        assertEquals(
+            JavtifulPlaybackParser.Playback(
+                "https://javtiful.com/video/123/playback",
+                "signed-ticket"
+            ),
+            JavtifulPlaybackParser.playback(legacy, pageUrl)
+        )
+        assertEquals(
+            JavtifulPlaybackParser.Playback(
+                "https://javtiful.com/playback/token=abc123",
+                null
+            ),
+            JavtifulPlaybackParser.playback(tokenized, pageUrl)
+        )
+    }
+
+    @Test
+    fun rejectsInvalidPlaybackConfigsAndRenewsTokenInEndpointPath() {
+        assertNull(JavtifulPlaybackParser.playback(mapper.readTree("""{"endpoint":"/x"}"""), pageUrl))
+        assertNull(
+            JavtifulPlaybackParser.playback(
+                mapper.readTree("""{"endpoint":"/playback/token=abc123","ticket":""}"""),
+                pageUrl
+            )
+        )
+        assertEquals(
+            "https://javtiful.com/playback/token=fresh-token?x=1",
+            JavtifulPlaybackParser.renewTokenEndpoint(
+                "https://javtiful.com/playback/token=abc123?x=1",
+                "fresh-token"
+            )
+        )
+    }
+
+    @Test
+    fun picksLargestHttpSourceAndSkipsMalformedEntries() {
+        val data = mapper.readTree(
+            """
+            {
+              "sources": [
+                null,
+                {"src":"javascript:alert(1)","size":2160},
+                {"src":"https:opaque","size":1440},
+                {"src":"https://cdn.test/low.mp4","size":360},
+                {"src":"https://cdn.test/high.mp4","size":1080},
+                {"src":"","size":4320}
+              ]
+            }
+            """.trimIndent()
+        )
+
+        assertEquals(
+            JavtifulPlaybackParser.PlayerSource(
+                "https://cdn.test/high.mp4",
+                null,
+                1080
+            ),
+            JavtifulPlaybackParser.bestSource(data, "https://javtiful.com/playback/token=abc123")
+        )
+        assertNull(
+            JavtifulPlaybackParser.bestSource(
+                mapper.readTree("""{"sources":[]}"""),
+                "https://javtiful.com/playback/token=abc123"
+            )
+        )
+    }
+}

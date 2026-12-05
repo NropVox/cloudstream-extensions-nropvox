@@ -42,87 +42,68 @@ class JavtifulPage : ExtractorApi() {
         val res = app.get(url).document
         val configRaw = res.selectFirst("script#watch-config")?.data()
             ?.takeIf { it.isNotBlank() } ?: return
-        val config = runCatching {
-            mapper.readValue(configRaw, WatchConfig::class.java)
-        }.getOrNull() ?: return
-        val playback = config.playback ?: return
+        val config = runCatching { mapper.readTree(configRaw) }.getOrNull() ?: return
+        val playback = JavtifulPlaybackParser.playback(config.get("playback"), url) ?: return
 
         runAllAsync(
             {
-                config.videoTitle?.substringBefore(" ")?.let { code ->
+                config.get("videoTitle")?.takeIf { it.isTextual }?.textValue()
+                    ?.substringBefore(" ")?.let { code ->
                     SubtitleCat().getUrl(code, null, subtitleCallback, callback)
                 }
             },
             {
-                requestSources(playback, url).forEach { source ->
-                    val sourceUrl = fixUrl(source.src)
-                    callback(
-                        newExtractorLink(
-                            source = name,
-                            name = name,
-                            url = sourceUrl
-                        ) {
-                            this.quality = source.size ?: Qualities.Unknown.value
-                            this.referer = "$mainUrl/"
-                            this.type = if (
-                                source.type?.contains("mpegurl", ignoreCase = true) == true ||
-                                sourceUrl.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
-                            ) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
-                        }
-                    )
-                }
+                val source = requestSource(playback) ?: return@runAllAsync
+                val sourceUrl = source.src
+                callback(
+                    newExtractorLink(
+                        source = name,
+                        name = name,
+                        url = sourceUrl
+                    ) {
+                        this.quality = source.size ?: Qualities.Unknown.value
+                        this.headers = mapOf("Origin" to mainUrl)
+                        this.type = if (
+                            source.type?.contains("mpegurl", ignoreCase = true) == true ||
+                            sourceUrl.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
+                        ) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
+                    }
+                )
             }
         )
     }
 
-    // The watch page only carries a signed ticket; the player POSTs it to get the media URLs.
-    // A stale ticket is answered with 409 and a renewTicket to retry once.
-    private suspend fun requestSources(playback: Playback, pageUrl: String): List<PlayerSource> {
+    private suspend fun requestSource(
+        playback: JavtifulPlaybackParser.Playback
+    ): JavtifulPlaybackParser.PlayerSource? {
+        var endpoint = playback.endpoint
         var ticket = playback.ticket
-        repeat(2) {
+        repeat(2) { attempt ->
             val response = app.post(
-                fixUrl(playback.endpoint),
-                data = mapOf("ticket" to ticket),
-                referer = pageUrl,
+                endpoint,
+                data = ticket?.let { mapOf("ticket" to it) } ?: emptyMap(),
                 headers = mapOf(
                     "X-Requested-With" to "XMLHttpRequest",
-                    "Accept" to "application/json"
+                    "Accept" to "application/json",
+                    "Content-Type" to "application/x-www-form-urlencoded;charset=UTF-8",
+                    "Origin" to mainUrl
                 )
             )
-            val body = runCatching {
-                mapper.readValue(response.text, PlaybackResponse::class.java)
-            }.getOrNull() ?: return emptyList()
-            if (response.code == 409 && !body.renewTicket.isNullOrBlank()) {
-                ticket = body.renewTicket
+            val body = runCatching { mapper.readTree(response.text) }.getOrNull() ?: return null
+            val renewed = body.get("renewTicket")?.takeIf { it.isTextual }?.textValue()
+            if (response.code == 409 && !renewed.isNullOrBlank() && attempt == 0) {
+                if (ticket != null) {
+                    ticket = renewed
+                } else {
+                    endpoint = JavtifulPlaybackParser.renewTokenEndpoint(endpoint, renewed) ?: return null
+                }
                 return@repeat
             }
-            if (!body.success) return emptyList()
-            return body.sources.orEmpty().filter { it.src.isNotBlank() }
+            if (response.code !in 200..299 || !body.path("success").asBoolean(false)) return null
+            return JavtifulPlaybackParser.bestSource(body, endpoint)
         }
-        return emptyList()
+        return null
     }
-
-    data class WatchConfig(
-        val playback: Playback? = null,
-        val videoTitle: String? = null
-    )
-
-    data class Playback(
-        val endpoint: String,
-        val ticket: String
-    )
-
-    data class PlaybackResponse(
-        val success: Boolean = false,
-        val sources: List<PlayerSource>? = null,
-        val renewTicket: String? = null
-    )
-
-    data class PlayerSource(
-        val src: String,
-        val type: String? = null,
-        val size: Int? = null
-    )
 }
 
 class SexTBPage : ExtractorApi() {

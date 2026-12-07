@@ -54,7 +54,7 @@ class JavtifulPage : ExtractorApi() {
             },
             {
                 val source = requestSource(playback) ?: return@runAllAsync
-                val sourceUrl = source.src
+                val sourceUrl = resolveCdnRedirect(source.src)
                 callback(
                     newExtractorLink(
                         source = name,
@@ -71,6 +71,19 @@ class JavtifulPage : ExtractorApi() {
                 )
             }
         )
+    }
+
+    // See JavtifulPlaybackParser.redirectTarget: falls back to the original URL if there is no redirect.
+    private suspend fun resolveCdnRedirect(sourceUrl: String): String {
+        val response = runCatching {
+            app.get(
+                sourceUrl,
+                headers = mapOf("Origin" to mainUrl),
+                allowRedirects = false
+            )
+        }.getOrNull() ?: return sourceUrl
+        if (response.code !in 300..399) return sourceUrl
+        return JavtifulPlaybackParser.redirectTarget(sourceUrl, response.headers["location"]) ?: sourceUrl
     }
 
     private suspend fun requestSource(

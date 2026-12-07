@@ -80,6 +80,21 @@ internal object JavtifulPlaybackParser {
         return best
     }
 
+    /**
+     * The media URL on javtiful.com answers 302 to a CDN that 403s without `Origin: https://javtiful.com`.
+     * The player's network stack (Cronet) drops `Origin` on a cross-origin redirect, so the redirect is
+     * resolved up front and the CDN URL handed to the player directly.
+     */
+    fun redirectTarget(from: String, location: String?): String? {
+        if (location.isNullOrBlank()) return null
+        val resolved = try {
+            URI(from).resolve(URI(location.trim())).normalize()
+        } catch (_: Exception) {
+            return null
+        }
+        return if (resolved.isHttpUrl()) resolved.toASCIIString() else null
+    }
+
     private fun URI.isHttpUrl(): Boolean =
         scheme in setOf("http", "https") && !host.isNullOrBlank()
 }

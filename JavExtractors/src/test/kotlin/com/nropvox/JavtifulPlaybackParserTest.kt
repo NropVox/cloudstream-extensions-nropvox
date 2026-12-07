@@ -80,4 +80,20 @@ class JavtifulPlaybackParserTest {
             )
         )
     }
+
+    @Test
+    fun resolvesCdnRedirectTargets() {
+        val from = "https://javtiful.com/playback/token=abc123"
+        assertEquals(
+            "https://cdn.jav.si/v/token=1796-aB_c/def",
+            JavtifulPlaybackParser.redirectTarget(from, "https://cdn.jav.si/v/token=1796-aB_c/def")
+        )
+        assertEquals(
+            "https://javtiful.com/cdn/x.mp4",
+            JavtifulPlaybackParser.redirectTarget(from, "/cdn/x.mp4")
+        )
+        assertNull(JavtifulPlaybackParser.redirectTarget(from, null))
+        assertNull(JavtifulPlaybackParser.redirectTarget(from, " "))
+        assertNull(JavtifulPlaybackParser.redirectTarget(from, "ftp://cdn.jav.si/x"))
+    }
 }

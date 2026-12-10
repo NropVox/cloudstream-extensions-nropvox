@@ -43,7 +43,11 @@ class JavtifulPage : ExtractorApi() {
         val configRaw = res.selectFirst("script#watch-config")?.data()
             ?.takeIf { it.isNotBlank() } ?: return
         val config = runCatching { mapper.readTree(configRaw) }.getOrNull() ?: return
-        val playback = JavtifulPlaybackParser.playback(config.get("playback"), url) ?: return
+        val playback = JavtifulPlaybackParser.playback(
+            config.get("playback"),
+            url,
+            config.get("videoId")?.takeIf { it.isNumber }?.asLong()
+        ) ?: return
 
         runAllAsync(
             {

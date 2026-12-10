@@ -31,6 +31,21 @@ class JavtifulPlaybackParserTest {
     }
 
     @Test
+    fun derivesEndpointFromVideoIdWhenConfigShipsOnlyATicket() {
+        // Live shape since Dec 2026: {"videoId":116975,"playback":{"ticket":"..."}}, no endpoint.
+        val ticketOnly = mapper.readTree("""{"ticket":"signed-ticket"}""")
+
+        assertEquals(
+            JavtifulPlaybackParser.Playback("https://javtiful.com/video/116975/playback", "signed-ticket"),
+            JavtifulPlaybackParser.playback(ticketOnly, "https://javtiful.com/video/116975/abf-408", 116975L)
+        )
+        assertNull(JavtifulPlaybackParser.playback(ticketOnly, pageUrl))
+        assertNull(JavtifulPlaybackParser.playback(ticketOnly, pageUrl, 0L))
+        assertNull(JavtifulPlaybackParser.playback(mapper.readTree("""{}"""), pageUrl, 123L))
+        assertNull(JavtifulPlaybackParser.playback(mapper.readTree("""{"ticket":""}"""), pageUrl, 123L))
+    }
+
+    @Test
     fun rejectsInvalidPlaybackConfigsAndRenewsTokenInEndpointPath() {
         assertNull(JavtifulPlaybackParser.playback(mapper.readTree("""{"endpoint":"/x"}"""), pageUrl))
         assertNull(

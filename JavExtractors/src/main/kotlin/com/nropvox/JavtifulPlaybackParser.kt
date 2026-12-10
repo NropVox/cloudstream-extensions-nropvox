@@ -9,14 +9,20 @@ internal object JavtifulPlaybackParser {
 
     data class PlayerSource(val src: String, val type: String?, val size: Int?)
 
-    fun playback(node: JsonNode?, pageUrl: String): Playback? {
+    /**
+     * The watch config used to ship `playback.endpoint`. It now ships only `playback.ticket`, and the page's own
+     * watch.js derives the endpoint as `/video/{videoId}/playback` (see watch.js, "config.playback.endpoint = ..."),
+     * so a ticket with no endpoint falls back to that path.
+     */
+    fun playback(node: JsonNode?, pageUrl: String, videoId: Long? = null): Playback? {
         if (node == null || !node.isObject) return null
-        val endpoint = node.get("endpoint")?.takeIf { it.isTextual }?.textValue()
-            ?.takeIf { it.isNotBlank() } ?: return null
         val ticketNode = node.get("ticket")
         if (ticketNode != null && (!ticketNode.isTextual || ticketNode.textValue().isBlank())) {
             return null
         }
+        val endpoint = node.get("endpoint")?.takeIf { it.isTextual }?.textValue()
+            ?.takeIf { it.isNotBlank() }
+            ?: if (ticketNode != null && videoId != null && videoId > 0) "/video/$videoId/playback" else return null
 
         val resolved = try {
             URI(pageUrl).resolve(URI(endpoint)).normalize()

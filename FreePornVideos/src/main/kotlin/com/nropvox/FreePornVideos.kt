@@ -73,14 +73,35 @@ class FreePornVideos : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit,
     ): Boolean {
-        val detail = FreePornVideosParser.detail(app.get(data, referer = data).document) ?: return false
+        val page = app.get(data, referer = "$mainUrl/")
+        val detail = FreePornVideosParser.detail(page.document) ?: return false
+        val cookie = FreePornVideosParser.cookieHeader(page.cookies)
+        val headers = cookie?.let { mapOf("Cookie" to it) } ?: emptyMap()
         detail.media.distinctBy { it.url }.forEach { media ->
-            callback(newExtractorLink(name, "$name ${media.quality ?: 0}p", media.url, ExtractorLinkType.VIDEO) {
+            // Resolve the session-bound get_file redirect here so the player gets a plain CDN URL.
+            val resolved = resolveCdnUrl(media.url, data, headers)
+            val link = resolved ?: media.url
+            callback(newExtractorLink(name, "$name ${media.quality ?: 0}p", link, ExtractorLinkType.VIDEO) {
                 quality = media.quality ?: 0
                 referer = data
+                // The CDN needs nothing; the unresolved fallback still needs the session cookie.
+                this.headers = if (resolved == null) headers else emptyMap()
             })
         }
         return detail.media.isNotEmpty()
+    }
+
+    // get_file answers 302 -> fpvcdn.com (token valid ~1h), or a transient 410 now and then, so retry once.
+    private suspend fun resolveCdnUrl(url: String, referer: String, headers: Map<String, String>): String? {
+        repeat(2) {
+            val response = runCatching {
+                app.get(url, referer = referer, headers = headers, allowRedirects = false)
+            }.getOrNull() ?: return null
+            if (response.code in 300..399) {
+                return FreePornVideosParser.redirectTarget(url, response.headers["location"])
+            }
+        }
+        return null
     }
 
     private fun withPage(url: String, page: Int): String =

@@ -41,4 +41,31 @@ class FreePornVideosParserTest {
         assertEquals("A full length sample", detail.plot)
         assertEquals(listOf(2160, 720), detail.media.map { it.quality })
     }
+
+    @Test
+    fun paginationIgnoresNumericLinksOutsidePagination() {
+        val doc = Jsoup.parse(
+            """<div class="tags"><a href="https://www.freepornvideos.xxx/search/18/">18</a></div>
+            <div class="pagination"><li class="page-current"><span>1</span></li></div>"""
+        )
+        assertFalse(FreePornVideosParser.hasNextPage(doc, 1))
+    }
+
+    @Test
+    fun cookieHeaderJoinsSessionCookies() {
+        assertEquals("PHPSESSID=abc; kt_ips=1.2.3.4", FreePornVideosParser.cookieHeader(
+            linkedMapOf("PHPSESSID" to "abc", "kt_ips" to "1.2.3.4")
+        ))
+        assertEquals(null, FreePornVideosParser.cookieHeader(emptyMap()))
+    }
+
+    @Test
+    fun redirectTargetKeepsCdnUrlWithCommasAndRejectsMissingLocation() {
+        val get = "https://www.freepornvideos.xxx/get_file/8512/abc/93823000/93823845/93823845_720m.mp4/"
+        val cdn = "https://d305369.fpvcdn.com/key=U3zs0,end=1797012288,ip=1.2.3.4,country=PH,reftag=/disk0/2049572_720.mp4"
+        assertEquals(cdn, FreePornVideosParser.redirectTarget(get, cdn))
+        assertEquals("https://www.freepornvideos.xxx/x.mp4", FreePornVideosParser.redirectTarget(get, "/x.mp4"))
+        assertEquals(null, FreePornVideosParser.redirectTarget(get, null))
+        assertEquals(null, FreePornVideosParser.redirectTarget(get, " "))
+    }
 }

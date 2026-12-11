@@ -16,9 +16,26 @@ object FreePornVideosParser {
         Card(title, absolute(link.attr("href"), base), image?.posterUrl())
     }.distinctBy { it.url }
 
-    fun hasNextPage(doc: Document, page: Int): Boolean = doc.select("a[href]").any { link ->
-        val path = URI(link.attr("href")).path.orEmpty().trimEnd('/')
+    // Scoped to .pagination: numeric trending-tag links (e.g. /search/18/) elsewhere on the page must not count.
+    fun hasNextPage(doc: Document, page: Int): Boolean = doc.select(".pagination a[href]").any { link ->
+        val path = runCatching { URI(link.attr("href")).path }.getOrNull().orEmpty().trimEnd('/')
         path.substringAfterLast('/').toIntOrNull()?.let { it > page } == true
+    }
+
+    /**
+     * The `get_file` media URLs are bound to the PHPSESSID the detail page hands out: without that
+     * cookie the server answers 410 (kvs-errno 3) intermittently instead of 302 to the CDN.
+     */
+    fun cookieHeader(cookies: Map<String, String>): String? =
+        cookies.entries.filter { it.key.isNotBlank() && it.value.isNotBlank() }
+            .joinToString("; ") { "${it.key}=${it.value}" }
+            .ifBlank { null }
+
+    /** Absolute CDN URL from a `get_file` redirect, or null when the response is not a usable redirect. */
+    fun redirectTarget(requestUrl: String, location: String?): String? {
+        val target = location?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        return runCatching { URI(requestUrl).resolve(target).toString() }.getOrNull()
+            ?.takeIf { it.startsWith("http", ignoreCase = true) }
     }
 
     fun detail(doc: Document): Detail? {

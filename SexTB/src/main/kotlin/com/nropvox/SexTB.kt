@@ -6,24 +6,25 @@ import com.lagradost.cloudstream3.HomePageList
 import com.lagradost.cloudstream3.HomePageResponse
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
+import com.lagradost.cloudstream3.LoadResponse.Companion.addTrailer
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageRequest
+import com.lagradost.cloudstream3.SearchQuality
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.SearchResponseList
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.app
-import com.lagradost.cloudstream3.network.CloudflareKiller
-import com.lagradost.cloudstream3.fixUrl
-import com.lagradost.cloudstream3.fixUrlNull
 import com.lagradost.cloudstream3.mainPageOf
+import com.lagradost.cloudstream3.network.CloudflareKiller
 import com.lagradost.cloudstream3.newHomePageResponse
 import com.lagradost.cloudstream3.newMovieLoadResponse
 import com.lagradost.cloudstream3.newMovieSearchResponse
 import com.lagradost.cloudstream3.newSearchResponseList
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.loadExtractor
-import org.jsoup.nodes.Element
+import kotlinx.coroutines.CancellationException
+import org.jsoup.nodes.Document
 
 class SexTB : MainAPI() {
     override var mainUrl = "https://sextb.net"
@@ -35,128 +36,124 @@ class SexTB : MainAPI() {
 
     private val cloudflareInterceptor = CloudflareKiller()
 
+    // The site answers a short or missing User-Agent with an "Access Restricted" page.
     private val commonHeaders = mapOf(
         "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         "Referer" to "$mainUrl/",
         "Accept-Language" to "en-US,en;q=0.9"
     )
 
+    // List URLs without the site's random slug suffix redirect to the real one, `/pg-N` and the query included.
     override val mainPage = mainPageOf(
-        "${mainUrl}/jav-uncensored?genre=all&studio=all&quality=all&year=all&sort=viewed" to "Uncensored",
-        "${mainUrl}/genre/beautiful-girl" to "Beautiful Girl",
-        "${mainUrl}/genre/beautiful-pussy" to "Beautiful Pussy",
-        "${mainUrl}/studio/fc2ppv" to "FC2PPV",
-        "${mainUrl}/jav-subtitle" to "Subtitle"
+        "$mainUrl/new-releases" to "New Releases",
+        "$mainUrl/jav-uncensored?genre=all&studio=all&quality=all&year=all&sort=viewed" to "Uncensored",
+        "$mainUrl/genre/ltx-encode" to "LTX Decensored",
+        "$mainUrl/genre/uncensored-leaked" to "Uncensored Leaked",
+        "$mainUrl/jav-subtitle" to "English Subtitle",
+        "$mainUrl/jav-censored" to "Censored",
+        "$mainUrl/jav-amateur" to "Amateur",
+        "$mainUrl/studio/fc2ppv" to "FC2PPV",
+        "$mainUrl/studio/caribbeancom" to "Caribbeancom",
+        "$mainUrl/studio/1pondo" to "1Pondo",
+        "$mainUrl/studio/heyzo" to "Heyzo",
+        "$mainUrl/genre/beautiful-girl" to "Beautiful Girl",
+        "$mainUrl/genre/creampie" to "Creampie",
+        "$mainUrl/genre/big-tits" to "Big Tits",
+        "$mainUrl/genre/cheating-wife" to "Cheating Wife",
     )
 
+    private suspend fun fetch(url: String): Document =
+        app.get(url, headers = commonHeaders, interceptor = cloudflareInterceptor).document
+
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val url = if (page <= 1) {
-            request.data
-        } else {
-            request.data.substringBefore("?").removeSuffix("/") + "/pg-$page" +
-                request.data.substringAfter("?", "").takeIf { it.isNotEmpty() }?.let { "?$it" }.orEmpty()
-        }
-
-        val document = app.get(url, headers = commonHeaders, interceptor = cloudflareInterceptor).document
-        val items = document.select("div.tray-item").mapNotNull {
-            it.toSearchResult()
-        }
-
-        return newHomePageResponse(
-            listOf(HomePageList(request.name, items)), hasNext = items.isNotEmpty()
-        )
+        val document = fetch(SexTBParser.listUrl(request.data, page))
+        val items = SexTBParser.cards(document, mainUrl).map { it.toSearchResponse() }
+        return newHomePageResponse(listOf(HomePageList(request.name, items)), hasNext = SexTBParser.hasNext(document))
     }
 
     override suspend fun search(query: String, page: Int): SearchResponseList {
-        val url = if (page <= 1) {
-            "$mainUrl/search/$query"
-        } else {
-            "$mainUrl/search/$query/pg-$page"
-        }
-
-        val document = app.get(url, headers = commonHeaders, interceptor = cloudflareInterceptor).document
-        val items = document.select("div.tray-item").mapNotNull {
-            it.toSearchResult()
-        }
-
-        if (items.isEmpty()) {
-            Log.d("STB_Search", "Search list returned empty! URL: $url")
-        }
-
-        return newSearchResponseList(items, hasNext = items.isNotEmpty())
+        if (SexTBParser.searchSlug(query).isEmpty()) return newSearchResponseList(emptyList(), hasNext = false)
+        val url = SexTBParser.searchUrl(mainUrl, query, page)
+        val document = fetch(url)
+        val items = SexTBParser.cards(document, mainUrl).map { it.toSearchResponse() }
+        if (items.isEmpty()) Log.i("STB_Search", "No results for $url")
+        return newSearchResponseList(items, hasNext = SexTBParser.hasNext(document))
     }
 
-    private fun Element.toSearchResult(): SearchResponse? {
-        if (hasClass("ad-card")) return null
-        val linkElement = this.selectFirst("a") ?: return null
-        val href = linkElement.attr("href")
-
-        if (href.startsWith("/advertise") || href.startsWith("/search") || href.contains("javascript") || href.startsWith("/genre")) return null
-
-        val fullHref = fixUrl(href)
-        val title =
-            this.selectFirst("div.tray-item-title")?.text()?.trim() ?: this.selectFirst("img")
-                ?.attr("alt")?.trim() ?: return null
-
-        val posterUrl =
-            fixUrlNull(this.selectFirst("img")?.attr("data-src")?.takeIf { it.isNotBlank() }
-                ?: this.selectFirst("img")?.attr("src"))
-
-        return newMovieSearchResponse(title, fullHref, TvType.NSFW) {
-            this.posterUrl = posterUrl
+    private fun SexTBCard.toSearchResponse(): SearchResponse =
+        newMovieSearchResponse(title, url, TvType.NSFW) {
+            this.posterUrl = poster
+            this.quality = if (hd) SearchQuality.HD else null
         }
-    }
 
     override suspend fun load(url: String): LoadResponse? {
         val res = app.get(url, headers = commonHeaders, interceptor = cloudflareInterceptor)
         val document = res.document
+        val detail = SexTBParser.detail(document, mainUrl) ?: return null
 
-        val title = document.selectFirst("h1.film-info-title")?.text()?.trim() ?: return null
-        val poster = fixUrlNull(document.selectFirst("meta[property=og:image]")?.attr("content"))
-            ?: fixUrlNull(document.selectFirst("#infomation img")?.attr("data-src"))
+        val plot = listOfNotNull(
+            detail.plot,
+            detail.japaneseTitle,
+            detail.directors.takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "Director: "),
+            detail.series?.let { "Series: $it" },
+        ).joinToString("\n\n").takeIf { it.isNotEmpty() }
 
-        val description = document.selectFirst("span.full-text-desc")?.text()?.trim()
-        val yearText = document.selectFirst("div.description:has(i.fa-calendar) strong")?.text()
-        val year =
-            yearText?.let { Regex("""(\d{4})""").find(it)?.groupValues?.get(1)?.toIntOrNull() }
-        val duration = document.selectFirst("div.description:has(i.fa-clock) strong")?.text()
-            ?.replace(Regex("[^0-9]"), "")?.toIntOrNull()
-        val tags = document.select("div.description:has(i.fa-list) a").map { it.text() }
-        val actors = document.select("div.description:has(i.fa-users) a").map { Actor(it.text()) }
+        // Other versions of the same code (censored / LTX decensored / subtitled) come first: each has its own players.
+        val recommendations = (SexTBParser.versions(document, mainUrl) +
+            loadRelated(SexTBParser.filmId(res.text, document), url))
+            .filter { it.url != url }
+            .distinctBy { it.url }
+            .map { it.toSearchResponse() }
 
-        val recommendations = mutableListOf<SearchResponse>()
-        val filmId = Regex("""var filmId\s*=\s*(\d+)""").find(res.text)?.groupValues?.get(1)
-
-        if (filmId != null) {
-            try {
-                val apiRes =
-                    app.get("${mainUrl}/ajax/related/$filmId", headers = commonHeaders).text
-                val apiDoc = org.jsoup.Jsoup.parse(apiRes)
-                apiDoc.select(".tray-item").forEach { el ->
-                    val recName =
-                        el.selectFirst(".tray-item-title")?.text()?.trim() ?: return@forEach
-                    val recHref = fixUrl(el.selectFirst("a")?.attr("href") ?: return@forEach)
-                    val recPoster = fixUrlNull(
-                        el.selectFirst("img")?.attr("data-src") ?: el.selectFirst("img")
-                            ?.attr("src")
-                    )
-                    recommendations.add(
-                        newMovieSearchResponse(
-                            recName, recHref, TvType.NSFW
-                        ) { this.posterUrl = recPoster })
+        return newMovieLoadResponse(detail.title, url, TvType.NSFW, url) {
+            this.posterUrl = detail.poster
+            this.plot = plot
+            this.year = detail.year
+            this.duration = detail.durationMinutes
+            this.tags = (detail.genres + detail.studio + detail.labels).distinct()
+            this.recommendations = recommendations
+            addActors(detail.cast.map { Actor(it) })
+            // The trailer is a player embed on a JavExtractors host, or a direct file.
+            detail.trailer?.let { trailer ->
+                try {
+                    addTrailer(trailer, "$mainUrl/", addRaw = trailer.endsWith(".mp4") || trailer.endsWith(".m3u8"))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.i("STB_Load", "trailer: ${e.message}")
                 }
-            } catch (_: Exception) {
             }
         }
+    }
 
-        return newMovieLoadResponse(title, url, TvType.NSFW, url) {
-            this.posterUrl = poster
-            this.plot = description
-            this.year = year
-            this.tags = tags
-            this.duration = duration
-            this.recommendations = recommendations
-            addActors(actors)
+    /** The related list is a POST to `/ajax/relatedAjax` (JSON); the old `/ajax/related/<id>` is a 404 now. */
+    private suspend fun loadRelated(filmId: String?, pageUrl: String): List<SexTBCard> {
+        if (filmId == null) return emptyList()
+        val headers = commonHeaders + mapOf(
+            "Referer" to pageUrl,
+            "Origin" to mainUrl,
+            "X-Requested-With" to "XMLHttpRequest",
+        )
+        return try {
+            val related = SexTBParser.related(
+                app.post(
+                    "$mainUrl/ajax/relatedAjax", headers = headers, interceptor = cloudflareInterceptor,
+                    data = mapOf("pg" to "1", "filmId" to filmId),
+                ).text,
+                mainUrl,
+            )
+            related.ifEmpty {
+                val html = app.post(
+                    "$mainUrl/ajax/recommendAjax", headers = headers, interceptor = cloudflareInterceptor,
+                    data = mapOf("pg" to "1", "filmId" to filmId),
+                ).document
+                SexTBParser.cards(html, mainUrl)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.i("STB_Load", "related: ${e.message}")
+            emptyList()
         }
     }
 

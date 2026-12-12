@@ -28,7 +28,6 @@ import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
-import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -204,10 +203,7 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
 
     private suspend fun loadMovie(index: PikCatalogIndex, ref: MyPikPakParser.ShareRef, url: String): LoadResponse {
         val code = ref.code!!
-        val canon = MyPikPakParser.canonCode(code)
-        val files = listFolder(ref.folderId()).filter {
-            !it.isFolder && MyPikPakParser.isVideo(it.name) && MyPikPakParser.extractCode(it.name)?.let(MyPikPakParser::canonCode) == canon
-        }
+        val files = MyPikPakParser.filesForCode(listFolder(ref.folderId()), code)
         if (files.isEmpty()) throw ErrorLoadingException("$code is not in its PikPak folder any more")
         val entry = index.find(code)
         val movie = entry?.movie
@@ -278,17 +274,18 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
             }.awaitAll().filterNotNull()
         }
         var emitted = 0
-        for ((file, result) in results) {
+        // Originals of every file first, then the HLS transcodes, so the original is always the default pick.
+        val ordered = results.flatMap { (file, result) -> MyPikPakParser.linkSpecs(result).map { file to it } }
+            .sortedBy { it.second.hls }
+        for ((file, spec) in ordered) {
             val variant = if (playData.files.size > 1) MyPikPakParser.variantLabel(file.name) ?: "main" else null
-            for (spec in MyPikPakParser.linkSpecs(result)) {
-                val label = listOfNotNull(name, variant, spec.label).joinToString(" ")
-                callback(
-                    newExtractorLink(name, label, spec.url, if (spec.hls) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO) {
-                        quality = spec.height ?: Qualities.Unknown.value
-                    }
-                )
-                emitted++
-            }
+            val label = listOfNotNull(name, variant, spec.label).joinToString(" ")
+            callback(
+                newExtractorLink(name, label, spec.url, if (spec.hls) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO) {
+                    quality = spec.rank
+                }
+            )
+            emitted++
         }
         if (emitted == 0 && playData.files.isNotEmpty()) throw ErrorLoadingException("mypikpak-proxy gave no playable link")
         return emitted > 0

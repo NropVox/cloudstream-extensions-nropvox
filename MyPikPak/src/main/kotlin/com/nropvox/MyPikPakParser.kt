@@ -69,6 +69,27 @@ object MyPikPakParser {
         return (CODE_ALIASES[prefix] ?: prefix) + c.substring(dash)
     }
 
+    private val LOOSE_RE = Regex("""^\d*([A-Z]+)-0*(\d+)""")
+
+    /**
+     * Fallback key when [canonCode] finds nothing: label digits before the prefix and letters after the number dropped,
+     * so the catalog's `336KBI-019` finds `KBI-019` and `IBW-495` finds the file `IBW-495Z`.
+     */
+    fun looseCode(code: String): String {
+        val m = LOOSE_RE.find(canonCode(code)) ?: return canonCode(code)
+        return m.groupValues[1] + "-" + m.groupValues[2]
+    }
+
+    /** Files of [items] holding [code]: exact canonical matches, else the [looseCode] ones. */
+    fun filesForCode(items: List<ProxyBrowseItem>, code: String): List<ProxyBrowseItem> {
+        val videos = items.filter { !it.isFolder && isVideo(it.name) }.mapNotNull { f -> extractCode(f.name)?.let { f to it } }
+        val canon = canonCode(code)
+        val exact = videos.filter { canonCode(it.second) == canon }
+        if (exact.isNotEmpty()) return exact.map { it.first }
+        val loose = looseCode(code)
+        return videos.filter { looseCode(it.second) == loose }.map { it.first }
+    }
+
     /** Display title of a file: no extension, no `【…】` tags, the code first. */
     fun cleanTitle(fileName: String): String {
         val base = fileName.replace(EXT_RE, "")
@@ -127,10 +148,23 @@ object MyPikPakParser {
 
     // ---- Links from a proxy /play answer ----
 
-    data class LinkSpec(val label: String, val url: String, val hls: Boolean, val height: Int?)
+    /** [rank] is the Cloudstream quality the link is sorted by; [height] the real one when known. */
+    data class LinkSpec(val label: String, val url: String, val hls: Boolean, val height: Int?, val rank: Int = height ?: 0)
 
-    /** Original first (progressive), then the HLS transcodes from the highest. */
-    fun linkSpecs(play: ProxyPlay): List<LinkSpec> {
+    private val TIERS = listOf(480, 720, 1080, 1440, 2160)
+
+    /**
+     * Original first (progressive, source codec, usually h264), then the HLS transcodes (HEVC) from the highest.
+     * The original's height isn't in the answer, so it ranks one tier above the best transcode to be picked first.
+     */
+    fun linkSpecs(play: ProxyPlay): List<LinkSpec> = rawSpecs(play).let { specs ->
+        val best = specs.mapNotNull { it.height }.maxOrNull() ?: 720
+        // Strictly above every transcode, even when the best one is already the top tier.
+        val originalRank = TIERS.firstOrNull { it > best } ?: (best + 1)
+        specs.map { if (it.height == null) it.copy(rank = originalRank) else it }
+    }
+
+    private fun rawSpecs(play: ProxyPlay): List<LinkSpec> {
         val out = play.streams.filter { it.url.startsWith("http") }.map { s ->
             val h = s.quality.toIntOrNull()
             val hls = s.type.equals("hls", ignoreCase = true)
@@ -191,7 +225,9 @@ class PikCatalogIndex(val catalog: PikCatalog) {
         for (s in catalog.studios.values) for (p in s.prefixes) put(MyPikPakParser.canonCode("$p-1").substringBefore('-'), s)
     }
 
-    fun find(code: String): Entry? = byCanon[MyPikPakParser.canonCode(code)]
+    private val byLoose: Map<String, Entry> by lazy { entries.associateBy { MyPikPakParser.looseCode(it.code) } }
+
+    fun find(code: String): Entry? = byCanon[MyPikPakParser.canonCode(code)] ?: byLoose[MyPikPakParser.looseCode(code)]
 
     fun studioOf(code: String): PikStudio? = studioByPrefix[MyPikPakParser.canonCode(code).substringBefore('-')]
 

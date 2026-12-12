@@ -118,10 +118,31 @@ class MyPikPakParserTest {
         assertNull(specs[0].height)
         assertTrue(specs[1].hls)
         assertEquals(720, specs[1].height)
+        // Original must outrank every transcode so the player starts on it.
+        assertEquals(listOf(1080, 720, 480), specs.map { it.rank })
         val restoring = MyPikPakParser.parsePlay(res("play_restoring.json"))
         assertEquals("restoring", restoring.status)
         assertEquals(3, restoring.retryAfter)
         assertTrue(MyPikPakParser.linkSpecs(restoring).isEmpty())
+    }
+
+    @Test fun looseMatchFindsSuffixedAndUnprefixedFiles() {
+        // Real misses of the exact match on 2026-12-12: catalog code -> file name in its folder.
+        fun item(name: String) = ProxyBrowseItem(id = name, name = name, kind = "drive#file")
+        val items = listOf(
+            item("KBI-019【Yonekura Honoka-LTX】KANBi Exclusive.mp4"),
+            item("IBW-495Z【Ienergy-LTX】.mp4"),
+            item("OLM-332E【Rei Akane-LTX】【破解 ED2K】.mp4"),
+            item("OLM-3320【LTX】.mp4"),
+            item("300MIUM-1480【LTX】.mp4"),
+        )
+        assertEquals(listOf(items[0]), MyPikPakParser.filesForCode(items, "336KBI-019"))
+        assertEquals(listOf(items[1]), MyPikPakParser.filesForCode(items, "IBW-495"))
+        assertEquals(listOf(items[2]), MyPikPakParser.filesForCode(items, "OLM-332"))
+        assertEquals(listOf(items[4]), MyPikPakParser.filesForCode(items, "MIUM-1480"))
+        assertTrue(MyPikPakParser.filesForCode(items, "LUXU-593").isEmpty())
+        // An exact hit wins over loose ones.
+        assertEquals(listOf(items[3]), MyPikPakParser.filesForCode(items, "OLM-3320"))
     }
 
     @Test fun naturalOrderSortsNumbersByValue() {

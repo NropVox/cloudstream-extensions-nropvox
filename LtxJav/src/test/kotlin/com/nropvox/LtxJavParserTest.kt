@@ -32,6 +32,16 @@ class LtxJavParserTest {
         assertNull(LtxJavParser.slugOf("https://ltxjav.com/idol/jun-kakei"))
     }
 
+    @Test fun subtitleCodesOnlyForPlainJavCodes() {
+        assertEquals("ssni-737", LtxJavParser.subtitleCode("ssni-737"))
+        assertEquals("heyzo-1234", LtxJavParser.subtitleCode("HEYZO-1234"))
+        assertEquals("fc2-ppv-1234567", LtxJavParser.subtitleCode("fc2-ppv-1234567"))
+        assertEquals("300mium-123", LtxJavParser.subtitleCode("300mium-123"))
+        assertNull(LtxJavParser.subtitleCode("carib-080426-001"))
+        assertNull(LtxJavParser.subtitleCode("god-of-auction-ep-2-2025"))
+        assertNull(LtxJavParser.subtitleCode("women-i-want-to-eat-1234"))
+    }
+
     @Test fun titlesKeepTheCodeAndDropTheLabel() {
         assertEquals("SSNI-737 Extreme Orgasms", LtxJavParser.cleanTitle("[Jasna LTX Restored SSNI-737] Extreme Orgasms"))
         assertEquals("HUNTB-291 A \"quoted\" title", LtxJavParser.cleanTitle("[LTX HUNTB-291] A \"quoted\" title"))

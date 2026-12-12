@@ -21,7 +21,12 @@ import com.lagradost.cloudstream3.newSearchResponseList
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
+import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Server-rendered JAV site with no JSON API: lists, search and details are HTML. The player is a first-party
@@ -82,8 +87,26 @@ class LtxJav : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ): Boolean {
         val slug = LtxJavParser.slugOf(data) ?: return false
-        val html = app.get(LtxJavParser.embedUrl(mainUrl, slug), referer = data).text
-        val stream = LtxJavParser.streamUrl(html)
+        val stream = coroutineScope {
+            // The site has no subtitle tracks. SubtitleCat (from the JavExtractors plugin, a no-op without it)
+            // is searched in parallel; the player waits for loadLinks, so cap how long it may take.
+            val subtitles = LtxJavParser.subtitleCode(slug)?.let { code ->
+                async {
+                    try {
+                        withTimeoutOrNull(SUBTITLE_TIMEOUT_MS) {
+                            loadExtractor("https://subtitlecat.com/?query=$code", subtitleCallback, callback)
+                        } ?: Log.w(name, "$slug: SubtitleCat timed out")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(name, "$slug: SubtitleCat failed: ${e.message}")
+                    }
+                }
+            }
+            val html = app.get(LtxJavParser.embedUrl(mainUrl, slug), referer = data).text
+            subtitles?.await()
+            LtxJavParser.streamUrl(html)
+        }
         if (stream == null) {
             Log.w(name, "$slug: no file: in the embed page")
             return false
@@ -95,6 +118,10 @@ class LtxJav : MainAPI() {
             headers = mapOf("Referer" to LtxJavParser.REFERER)
         })
         return true
+    }
+
+    private companion object {
+        const val SUBTITLE_TIMEOUT_MS = 8_000L
     }
 
     private fun LtxJavCard.toSearchResponse(): SearchResponse =

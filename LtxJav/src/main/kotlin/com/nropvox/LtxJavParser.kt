@@ -13,6 +13,7 @@ internal object LtxJavParser {
     private val durationRegex = Regex(""""duration"\s*:\s*"(PT[^"]+)"""")
     private val bracketTitle = Regex("""^\[(?:(?:Jasna LTX Restored|LTX)\s+)?([^\]]+)\]\s*(.*)$""", RegexOption.DOT_MATCHES_ALL)
     private val slugRegex = Regex("""/video/([^/?#]+)""")
+    private val codeSlugRegex = Regex("""(?:fc2-ppv|[0-9]*[a-z]+)-\d{2,7}""")
 
     /** `videos?category=uncensored` page 3 → `https://ltxjav.com/videos?category=uncensored&page=3`. */
     fun listUrl(base: String, path: String, page: Int): String {
@@ -28,6 +29,13 @@ internal object LtxJavParser {
     fun embedUrl(base: String, slug: String): String = "$base/embed/$slug"
 
     fun slugOf(url: String): String? = slugRegex.find(url)?.groupValues?.get(1)
+
+    /**
+     * The JAV code SubtitleCat can search for, or null. Only `ssni-737`, `heyzo-1234`, `fc2-ppv-1234567` shapes
+     * qualify: dated uncensored codes (`carib-080426-001`) and title slugs (`god-of-auction-ep-2-2025`) would make
+     * SubtitleCat search for a wrong code.
+     */
+    fun subtitleCode(slug: String): String? = slug.lowercase().takeIf { codeSlugRegex.matches(it) }
 
     fun cards(root: Element, base: String): List<LtxJavCard> =
         root.select("a.vid-card[href^=/video/]").mapNotNull { a ->

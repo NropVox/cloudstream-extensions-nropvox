@@ -1,9 +1,9 @@
-version = 1
+version = 2
 
 cloudstream {
     authors = listOf("NropVox")
     language = "en"
-    description = "JAV from LtxJav: Jasna LTX restored titles, uncensored, Korean, Chinese, drama and amateur, with studio, tag and idol data. HLS only, no extra plugin needed."
+    description = "JAV from LtxJav: Jasna LTX restored titles, uncensored, Korean, Chinese, drama and amateur, with studio, tag and idol data. HLS plays without extra plugins; English subtitles from SubtitleCat when JavExtractors is installed."
     status = 1
     tvTypes = listOf("NSFW")
     iconUrl = "https://www.google.com/s2/favicons?domain=ltxjav.com&sz=%size%"

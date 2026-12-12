@@ -43,7 +43,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
     override var mainUrl = MyPikPakParser.SHARE_HOST
     override var name = "MyPikPak"
-    override var lang = "ja"
+    override var lang = "en"
     override val hasMainPage = true
     override val hasQuickSearch = false
     override val supportedTypes = setOf(TvType.NSFW)

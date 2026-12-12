@@ -1,5 +1,7 @@
 package com.nropvox
 
+import android.content.SharedPreferences
+import com.lagradost.api.Log
 import com.lagradost.cloudstream3.ErrorLoadingException
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.app
@@ -11,6 +13,7 @@ import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import com.lagradost.nicehttp.NiceResponse
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -19,11 +22,13 @@ import java.net.URLEncoder
 import java.util.Collections
 
 /**
- * Finds a movie code on each source site. Javtiful and MissAV watch pages are then resolved by the page
+ * Finds a JavDB movie code on each source site. Javtiful and MissAV watch pages are then resolved by the page
  * extractors of the JavExtractors plugin, which their own providers use too; JavGG, SupJav and JavHD list host
- * embeds, and JavFC2 and JavHD's own player give an HLS playlist directly.
+ * embeds, and JavFC2, JavHD's own player and LtxJav give an HLS playlist directly. MyPikPak is the user's own
+ * PikPak share, reached through their mypikpak-proxy Worker.
  */
 internal object JavStreamSources {
+    private const val SEXTB = "https://sextb.net"
     private const val JAVTIFUL = "https://javtiful.com"
     private const val MISSAV = "https://missav.live"
     private const val JAVGG = "https://javgg.net"
@@ -31,15 +36,81 @@ internal object JavStreamSources {
     private const val SUPJAV_PLAYER = "https://lk1.supremejav.com"
     private const val JAVFC2 = "https://javfc2.xyz"
     private const val JAVHD = "https://javhdz.life"
+    private const val LTXJAV = "https://ltxjav.com"
 
     private val cloudflareInterceptor by lazy { CloudflareKiller() }
     private val supjav by lazy { CloudflareGate(CloudflareKiller()) }
+
+    private const val PIKPAK_WAIT_S = 10
 
     private fun encode(code: String): String = URLEncoder.encode(code, "UTF-8").replace("+", "%20")
 
     private fun query(code: String): String = encode(JavStreamParser.searchQuery(code))
 
+    /**
+     * The proxy URL and API key are the ones set in the MyPikPak plugin's settings (same app, same preferences file),
+     * so there is one place to configure them. Without a key the MyPikPak source stays silent.
+     */
+    private val pikPrefs = java.util.concurrent.atomic.AtomicReference<SharedPreferences?>()
+
+    private val pikpak by lazy {
+        MyPikPakClient(
+            proxyUrl = {
+                pikPrefs.get()?.getString(MYPIKPAK_URL_PREF, null)?.trim()?.trimEnd('/')?.ifBlank { null } ?: MYPIKPAK_DEFAULT_PROXY
+            },
+            apiKey = { pikPrefs.get()?.getString(MYPIKPAK_KEY_PREF, null)?.trim().orEmpty() },
+            tag = "JavStream MyPikPak",
+        )
+    }
+
+    fun useMyPikPakPreferences(prefs: SharedPreferences) = pikPrefs.set(prefs)
+
+    /** Starts the share's catalog download, so the first play doesn't wait for it. */
+    fun warmMyPikPak() = pikpak.warmCatalog()
+
     private suspend fun all(tasks: List<suspend () -> Unit>) = runAllAsync(*tasks.toTypedArray())
+
+    suspend fun sextb(code: String, subtitleCallback: (SubtitleFile) -> Unit, callback: (ExtractorLink) -> Unit) {
+        val page = JavStreamParser.findPage(
+            app.get("$SEXTB/search/${encode(code)}", interceptor = cloudflareInterceptor).document,
+            "div.tray-item", "a", code, SEXTB
+        ) ?: return
+        loadExtractor(page, "$SEXTB/", subtitleCallback, callback)
+    }
+
+    /** The share's catalog says whether it holds the code, so a miss costs no `/play` (each one is a drive restore). */
+    suspend fun mypikpak(code: String, callback: (ExtractorLink) -> Unit) {
+        if (!pikpak.configured) return
+        try {
+            val index = pikpak.catalog()
+            val movie = index.find(code)?.movie ?: return
+            val folder = MyPikPakParser.folderIdFromPath(index.pathOf(movie))
+            val files = MyPikPakParser.filesForCode(pikpak.listFolder(folder), code)
+                .map { PikPlayFile(it.id, it.name) }
+            if (files.isEmpty()) return
+            // The player waits for every source, so a file PikPak is still copying isn't waited for: the restore goes on,
+            // and the next play finds it ready.
+            pikpak.emitLinks(files, "MyPikPak", waitSeconds = PIKPAK_WAIT_S, attempts = 1, callback = callback)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("JavStream", "MyPikPak: ${e.message}")
+        }
+    }
+
+    suspend fun ltxjav(code: String, callback: (ExtractorLink) -> Unit) {
+        val page = JavStreamParser.findPage(
+            app.get("$LTXJAV/search?q=${encode(JavStreamParser.searchQuery(code))}").document,
+            "a.vid-card[href^=/video/]", "a.vid-card", code, LTXJAV
+        ) ?: return
+        val slug = JavStreamParser.ltxjavSlug(page) ?: return
+        val stream = JavStreamParser.ltxjavStream(app.get("$LTXJAV/embed/$slug", referer = page).text) ?: return
+        // media8 answers 403 to the playlist and every segment without this exact Referer.
+        callback(newExtractorLink("LtxJav", "LtxJav HLS", stream, ExtractorLinkType.M3U8) {
+            referer = "$LTXJAV/"
+            headers = mapOf("Referer" to "$LTXJAV/")
+        })
+    }
 
     suspend fun javtiful(code: String, subtitleCallback: (SubtitleFile) -> Unit, callback: (ExtractorLink) -> Unit) {
         val page = JavStreamParser.findPage(

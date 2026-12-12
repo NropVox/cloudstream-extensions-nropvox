@@ -1,12 +1,31 @@
 package com.nropvox
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.module.kotlin.readValue
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import java.net.URI
 import kotlin.io.encoding.Base64
 
-/** Code matching and the page shapes of the sites JavStream looks a SexTB code up on. */
+/** One card of a JavDB list: its `/v/{id}` page, the code in bold and the title after it. */
+internal data class JavdbItem(val url: String, val code: String, val title: String, val poster: String?)
+
+/** What a JavDB `/v/{id}` page says about a title. */
+internal data class JavdbDetail(
+    val code: String,
+    val title: String,
+    val poster: String?,
+    val year: Int?,
+    val minutes: Int?,
+    val rating: Double?,
+    val tags: List<String>,
+    val actors: List<String>,
+    val related: List<JavdbItem>,
+)
+
+/** JavDB's catalog pages, and the code matching and page shapes of the sites a JavDB code is looked up on. */
 internal object JavStreamParser {
+    private val mapper = jacksonObjectMapper()
     private val tokenRegex = Regex("[a-z]+|[0-9]+")
     private val fc2Regex = Regex("""^fc2[-_ ]?ppv[-_ ]?(\d+)$""", RegexOption.IGNORE_CASE)
     private val missavSuffixes = "(?:-uncensored-leak|-english-subtitle)?"
@@ -14,6 +33,62 @@ internal object JavStreamParser {
     private val javhdServerRegex = Regex("""server\((\d+),\s*(\d+)\)""")
     private val atobRegex = Regex("""window\.atob\("([^"]+)"\)""")
     private val olidRegex = Regex("""var OLID = '([^']+)'""")
+    private val fc2OnlyNumberRegex = Regex("""^fc2[-_ ]?(\d+)$""", RegexOption.IGNORE_CASE)
+    private val dateRegex = Regex("""(\d{4})-\d{2}-\d{2}""")
+    private val minutesRegex = Regex("""(\d+)\s*(?:minute|min|分)""", RegexOption.IGNORE_CASE)
+    private val ratingRegex = Regex("""(\d+(?:\.\d+)?)""")
+    private val ltxjavSlugRegex = Regex("""/video/([^/?#]+)""")
+    private val ltxjavFileRegex = Regex("""\bfile:\s*("(?:[^"\\]|\\.)*")""")
+
+    /** JavDB writes FC2 titles as `FC2-5000545`; every source site spells them `fc2ppv-5000545`. */
+    fun normalizeCode(code: String): String =
+        code.trim().let { c -> fc2OnlyNumberRegex.find(c)?.let { "fc2ppv-${it.groupValues[1]}" } ?: c }
+
+    /** `?page=N` for list pages (`&page=N` when the URL has a query already); page 1 is the URL itself. */
+    fun pageUrl(url: String, page: Int): String =
+        if (page <= 1) url else url + (if ('?' in url) "&" else "?") + "page=$page"
+
+    fun javdbItems(root: Element, base: String): List<JavdbItem> =
+        root.select(".movie-list div.item").mapNotNull { item ->
+            val anchor = item.selectFirst("a.box[href]") ?: return@mapNotNull null
+            val url = absolute(anchor.attr("href"), base) ?: return@mapNotNull null
+            val code = item.selectFirst(".video-title strong")?.text()?.trim().orEmpty()
+            val title = anchor.attr("title").trim().ifEmpty { item.selectFirst(".video-title")?.ownText()?.trim().orEmpty() }
+            if (code.isEmpty() && title.isEmpty()) return@mapNotNull null
+            JavdbItem(url, code, title, item.selectFirst("img")?.attr("src")?.trim()?.takeIf { it.startsWith("http") })
+        }
+
+    fun javdbHasNext(root: Element): Boolean = root.selectFirst("a.pagination-next") != null
+
+    /** The displayed name of a card: the code plus the title (ranking pages and the like list codes only). */
+    fun javdbName(item: JavdbItem): String = listOf(item.code, item.title).filter { it.isNotEmpty() }.joinToString(" ")
+
+    fun javdbDetail(root: Element, base: String): JavdbDetail? {
+        val code = root.selectFirst(".movie-panel-info a[data-clipboard-text]")?.attr("data-clipboard-text")?.trim()
+            ?.takeIf { it.isNotEmpty() } ?: return null
+        val title = root.selectFirst("h2.title strong.current-title")?.text()?.trim().orEmpty()
+        val blocks = root.select(".movie-panel-info .panel-block")
+        val values = blocks.joinToString("\n") { it.selectFirst(".value")?.text().orEmpty() }
+        return JavdbDetail(
+            code = code,
+            title = title,
+            poster = root.selectFirst("img.video-cover")?.attr("src")?.trim()?.takeIf { it.startsWith("http") },
+            year = dateRegex.find(values)?.groupValues?.get(1)?.toIntOrNull(),
+            minutes = blocks.firstNotNullOfOrNull { minutesRegex.find(it.selectFirst(".value")?.text().orEmpty()) }
+                ?.groupValues?.get(1)?.toIntOrNull(),
+            rating = root.selectFirst(".movie-panel-info .score-stars")?.parent()?.ownText()
+                ?.let { ratingRegex.find(it)?.value?.toDoubleOrNull() }?.takeIf { it > 0 },
+            tags = root.select(".movie-panel-info .value a[href^=/tags?]").map { it.text().trim() }.filter { it.isNotEmpty() },
+            actors = root.select(".movie-panel-info .value a[href^=/actors/]").map { it.text().trim() }.filter { it.isNotEmpty() },
+            related = root.select(".tile-images.tile-small").lastOrNull()?.select("a.tile-item[href^=/v/]")?.mapNotNull { a ->
+                val url = absolute(a.attr("href"), base) ?: return@mapNotNull null
+                JavdbItem(
+                    url, a.selectFirst(".video-number")?.text()?.trim().orEmpty(),
+                    a.attr("title").trim(), a.selectFirst("img")?.attr("src")?.trim()?.takeIf { it.startsWith("http") }
+                )
+            }.orEmpty(),
+        )
+    }
 
     /** `fc2ppv-5000545` → `fc[-_ ]?2[-_ ]?ppv[-_ ]?5000545`, so each site's own spelling of the code matches. */
     private fun codeBody(code: String): String? {
@@ -33,10 +108,10 @@ internal object JavStreamParser {
     /** Not every site understands `fc2ppv-NNN`, but all of them find an FC2 title by its number. */
     fun searchQuery(code: String): String = fc2Regex.find(code)?.groupValues?.get(1) ?: code
 
-    /** Movie `data` from before it became JSON: the bare SexTB code, which the app made absolute against sextb.net. */
-    fun legacyLinks(data: String, sextb: String): JavStreamLinks {
+    /** Movie `data` from before it became JSON: the bare SexTB code, which the app made absolute against the provider's main URL. */
+    fun legacyLinks(data: String, base: String): JavStreamLinks {
         val code = data.substringBefore('?').substringBefore('#').trimEnd('/').substringAfterLast('/')
-        return JavStreamLinks(url = if (data.startsWith("http")) data else "$sextb/$code", code = code)
+        return JavStreamLinks(url = if (data.startsWith("http")) data else "$base/$code", code = code)
     }
 
     fun absolute(href: String, base: String): String? =
@@ -112,4 +187,15 @@ internal object JavStreamParser {
     /** The player page's `OLID`, reversed, is the `?c=` token whose 302 points at the host embed. */
     fun supjavToken(playerHtml: String): String? =
         olidRegex.find(playerHtml)?.groupValues?.get(1)?.reversed()
+
+    /** LtxJav's `/video/ssni-737` page → its slug, which names the `/embed/` player. */
+    fun ltxjavSlug(pageUrl: String): String? = ltxjavSlugRegex.find(pageUrl)?.groupValues?.get(1)
+
+    /**
+     * The embed player's jwplayer `file: "https:\/\/media8…\/playlist.m3u8"`. The value is a JSON string, so it is
+     * decoded, not stripped of backslashes: signed URLs carry `&`, written as `\u0026`.
+     */
+    fun ltxjavStream(embedHtml: String): String? =
+        ltxjavFileRegex.find(embedHtml)?.groupValues?.get(1)?.let { runCatching { mapper.readValue<String>(it) }.getOrNull() }
+            ?.takeIf { it.startsWith("http") }
 }

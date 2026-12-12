@@ -27,23 +27,11 @@ import com.lagradost.cloudstream3.newTvSeriesSearchResponse
 import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
-import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.loadExtractor
-import com.lagradost.cloudstream3.utils.newExtractorLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import java.net.URLEncoder
-
-const val MYPIKPAK_PREF_FILE = "MyPikPak"
-const val MYPIKPAK_KEY_PREF = "proxy_api_key"
-const val MYPIKPAK_URL_PREF = "proxy_url"
-const val MYPIKPAK_DEFAULT_PROXY = "https://mypikpak-proxy.istarvin.workers.dev"
 
 /**
  * One public PikPak share (the "JAV LTX 98Tang" share), reached through the user's mypikpak-proxy Worker.
@@ -60,13 +48,13 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
     override val hasQuickSearch = false
     override val supportedTypes = setOf(TvType.NSFW)
 
-    private val share = MyPikPakParser.SHARE_ID
-
     private val proxy: String
         get() = pref?.getString(MYPIKPAK_URL_PREF, null)?.trim()?.trimEnd('/')?.ifBlank { null } ?: MYPIKPAK_DEFAULT_PROXY
 
     private val apiKey: String
         get() = pref?.getString(MYPIKPAK_KEY_PREF, null)?.trim()?.ifBlank { null } ?: BuildConfig.MYPIKPAK_KEY
+
+    private val client = MyPikPakClient({ proxy }, { apiKey }, name)
 
     override val mainPage = mainPageOf(
         "new" to "New",
@@ -76,87 +64,9 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
         "actresses" to "Actresses",
     )
 
-    // ---- proxy ----
+    private suspend fun listFolder(folderId: String?) = client.listFolder(folderId)
 
-    private fun headers(): Map<String, String> {
-        if (apiKey.isBlank()) throw ErrorLoadingException("Set the mypikpak-proxy API key in MyPikPak's settings")
-        return mapOf("Authorization" to "Bearer $apiKey", "Accept" to "application/json")
-    }
-
-    private suspend fun proxyGet(path: String, timeout: Long = 30L): Pair<Int, String> {
-        val res = app.get("$proxy$path", headers = headers(), timeout = timeout)
-        if (res.code == 401) throw ErrorLoadingException("mypikpak-proxy rejected the API key (401)")
-        return res.code to res.text
-    }
-
-    private val folderCache = HashMap<String, Pair<Long, List<ProxyBrowseItem>>>()
-    private val folderLock = Mutex()
-
-    /** Every item of a share folder (all pages); null = the share root. Cached for [FOLDER_TTL_MS]. */
-    private suspend fun listFolder(folderId: String?): List<ProxyBrowseItem> {
-        val key = folderId ?: ""
-        folderLock.withLock { folderCache[key]?.takeIf { now() - it.first < FOLDER_TTL_MS }?.let { return it.second } }
-        val out = ArrayList<ProxyBrowseItem>()
-        var token = ""
-        for (page in 0 until MAX_PAGES) {
-            val path = "/browse/$share" + (folderId?.let { "/$it" } ?: "") + "?limit=100" +
-                (if (token.isNotEmpty()) "&page_token=" + URLEncoder.encode(token, "UTF-8") else "")
-            val (code, body) = proxyGet(path)
-            if (code !in 200..299) throw ErrorLoadingException("mypikpak-proxy browse answered HTTP $code: ${body.take(200)}")
-            val parsed = MyPikPakParser.parseBrowse(body)
-            out += parsed.items
-            token = parsed.nextPageToken
-            if (token.isEmpty()) break
-        }
-        folderLock.withLock { folderCache[key] = now() to out }
-        return out
-    }
-
-    private suspend fun play(fileId: String, quality: String = "auto"): ProxyPlay {
-        var last: ProxyPlay? = null
-        repeat(PLAY_ATTEMPTS) { attempt ->
-            val (code, body) = proxyGet("/play/$share/$fileId?format=json&quality=$quality&wait=25", timeout = 45L)
-            val parsed = runCatching { MyPikPakParser.parsePlay(body) }.getOrNull()
-                ?: throw ErrorLoadingException("mypikpak-proxy play answered HTTP $code")
-            if (code in 200..299 && parsed.status != "restoring") return parsed
-            if (parsed.status != "restoring" && parsed.error != "restoring") {
-                throw ErrorLoadingException("mypikpak-proxy: ${parsed.error ?: code} ${parsed.message.orEmpty()}".trim())
-            }
-            last = parsed
-            Log.i(name, "file $fileId still restoring (attempt ${attempt + 1})")
-            delay(((parsed.retryAfter ?: 2).coerceIn(1, 10)) * 1000L)
-        }
-        throw ErrorLoadingException("PikPak is still copying ${last?.name ?: fileId}, try again in a minute")
-    }
-
-    // ---- catalog ----
-
-    private val catalogLock = Mutex()
-    private var catalogAt = 0L
-    private var catalogIndex: PikCatalogIndex? = null
-
-    /** The newest catalog JSON of the share, downloaded through the proxy at most every [CATALOG_TTL_MS]. */
-    private suspend fun catalog(): PikCatalogIndex = catalogLock.withLock {
-        catalogIndex?.takeIf { now() - catalogAt < CATALOG_TTL_MS }?.let { return it }
-        try {
-            val top = listFolder(null).firstOrNull { it.isFolder } ?: throw ErrorLoadingException("share root is empty")
-            val filterFolder = listFolder(top.id).firstOrNull { it.isFolder && MyPikPakParser.isFilterFolder(it.name) }
-                ?: throw ErrorLoadingException("no catalog folder in the share")
-            val file = MyPikPakParser.latestCatalog(listFolder(filterFolder.id))
-                ?: throw ErrorLoadingException("no pikpak-catalog JSON in ${filterFolder.name}")
-            val url = play(file.id, "original").streams.firstOrNull { it.url.startsWith("http") }?.url
-                ?: throw ErrorLoadingException("no link for ${file.name}")
-            val index = PikCatalogIndex(MyPikPakParser.parseCatalog(app.get(url, timeout = 60L).text))
-            Log.i(name, "catalog ${file.name}: ${index.entries.size} movies, ${index.catalog.folders.size} folders")
-            catalogIndex = index
-            catalogAt = now()
-            index
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            // Keep serving a stale catalog rather than an empty home page.
-            catalogIndex?.also { Log.w(name, "catalog refresh failed, keeping the old one: ${e.message}") } ?: throw e
-        }
-    }
+    private suspend fun catalog() = client.catalog()
 
     // ---- cards ----
 
@@ -261,8 +171,8 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
     ): Boolean {
         val playData = tryParseJson<PikPlayData>(data) ?: return false
         if (playData.files.isEmpty()) return false
-        val results = coroutineScope {
-            // SubtitleCat (from the JavExtractors plugin, a no-op without it) is searched alongside the play calls.
+        // SubtitleCat (from the JavExtractors plugin, a no-op without it) is searched alongside the play calls.
+        val emitted = coroutineScope {
             val subtitles = playData.files.firstNotNullOfOrNull { MyPikPakParser.extractCode(it.name) }?.let { code ->
                 async {
                     try {
@@ -276,33 +186,9 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
                     }
                 }
             }
-            val played = playData.files.map { file ->
-                async {
-                    try {
-                        file to play(file.id)
-                    } catch (e: Exception) {
-                        if (e is CancellationException) throw e
-                        Log.w(name, "play ${file.id} failed: ${e.message}")
-                        null
-                    }
-                }
-            }.awaitAll().filterNotNull()
+            val count = client.emitLinks(playData.files, name, callback = callback)
             subtitles?.await()
-            played
-        }
-        var emitted = 0
-        // Originals of every file first, then the HLS transcodes, so the original is always the default pick.
-        val ordered = results.flatMap { (file, result) -> MyPikPakParser.linkSpecs(result).map { file to it } }
-            .sortedBy { it.second.hls }
-        for ((file, spec) in ordered) {
-            val variant = if (playData.files.size > 1) MyPikPakParser.variantLabel(file.name) ?: "main" else null
-            val label = listOfNotNull(name, variant, spec.label).joinToString(" ")
-            callback(
-                newExtractorLink(name, label, spec.url, if (spec.hls) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO) {
-                    quality = spec.rank
-                }
-            )
-            emitted++
+            count
         }
         if (emitted == 0 && playData.files.isNotEmpty()) throw ErrorLoadingException("mypikpak-proxy gave no playable link")
         return emitted > 0
@@ -310,14 +196,8 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
 
     private fun <T> List<T>.page(page: Int): List<T> = drop((page - 1).coerceAtLeast(0) * PAGE_SIZE).take(PAGE_SIZE)
 
-    private fun now() = System.currentTimeMillis()
-
     companion object {
         private const val PAGE_SIZE = 40
-        private const val MAX_PAGES = 20
-        private const val PLAY_ATTEMPTS = 3
         private const val SUBTITLE_TIMEOUT_MS = 20_000L
-        private const val FOLDER_TTL_MS = 10 * 60 * 1000L
-        private const val CATALOG_TTL_MS = 6 * 60 * 60 * 1000L
     }
 }

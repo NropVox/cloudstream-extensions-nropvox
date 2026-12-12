@@ -1,6 +1,6 @@
 import java.util.Properties
 
-version = 3
+version = 4
 
 cloudstream {
     authors = listOf("NropVox")
@@ -44,5 +44,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-// The settings sheet is shared: src/main/res is a symlink to shared/settingsui/res.
+// The settings sheet is shared: src/main/res is a symlink to shared/settingsui/res. The proxy client, models and
+// parser are shared with JavStream.
 android.sourceSets.getByName("main").kotlin.directories.add("../shared/settingsui")
+android.sourceSets.getByName("main").kotlin.directories.add("../shared/mypikpak")

@@ -127,4 +127,75 @@ class JavStreamParserTest {
         assertEquals("https://asnwish.com/e/fmr81hu69ih2", JavStreamParser.iframeSrc(player))
         assertNull(JavStreamParser.javhdStream(player))
     }
+
+    @Test fun javdbListCardsCarryCodeTitleAndCover() {
+        val base = "https://javdb.com"
+        val items = JavStreamParser.javdbItems(page("javdb-search-mida-605.html", base), base)
+        val first = items.first()
+        assertEquals("$base/v/1AWpaY", first.url)
+        assertEquals("MIDA-605", first.code)
+        assertTrue(first.title.startsWith("新人"))
+        assertEquals("https://c0.jdbstatic.com/covers/1a/1AWpaY.jpg", first.poster)
+        assertEquals("MIDA-605 ${first.title}", JavStreamParser.javdbName(first))
+        assertTrue(items.size > 1)
+    }
+
+    @Test fun javdbListsPageUntilThereIsNoNextLink() {
+        val base = "https://javdb.com"
+        assertTrue(JavStreamParser.javdbHasNext(page("javdb-censored.html", base)))
+        assertEquals(40, JavStreamParser.javdbItems(page("javdb-censored.html", base), base).size)
+        // Rankings are one page of 60.
+        assertFalse(JavStreamParser.javdbHasNext(page("javdb-ranking-censored.html", base)))
+        assertEquals(60, JavStreamParser.javdbItems(page("javdb-ranking-censored.html", base), base).size)
+        assertEquals("$base/censored", JavStreamParser.pageUrl("$base/censored", 1))
+        assertEquals("$base/censored?page=3", JavStreamParser.pageUrl("$base/censored", 3))
+        assertEquals("$base/search?q=a&f=all&page=2", JavStreamParser.pageUrl("$base/search?q=a&f=all", 2))
+    }
+
+    @Test fun javdbDetailGivesTheCodeTheOtherSitesAreSearchedBy() {
+        val base = "https://javdb.com"
+        val detail = JavStreamParser.javdbDetail(page("javdb-detail-mida-605.html", base), base)!!
+        assertEquals("MIDA-605", detail.code)
+        assertTrue(detail.title.startsWith("新人"))
+        assertEquals(2026, detail.year)
+        assertEquals(190, detail.minutes)
+        assertEquals(3.4, detail.rating!!, 0.001)
+        assertTrue("Big Tits" in detail.tags)
+        assertEquals("奥井千晴", detail.actors.first())
+        assertEquals("https://c0.jdbstatic.com/covers/1a/1AWpaY.jpg", detail.poster)
+        assertTrue(detail.related.isNotEmpty() && detail.related.all { it.url.startsWith("$base/v/") })
+    }
+
+    @Test fun javdbFc2CodesBecomeFc2ppv() {
+        assertEquals("fc2ppv-5000545", JavStreamParser.normalizeCode("FC2-5000545"))
+        assertEquals("fc2ppv-5000545", JavStreamParser.normalizeCode("fc2ppv-5000545"))
+        assertEquals("MIDA-605", JavStreamParser.normalizeCode("MIDA-605"))
+    }
+
+    @Test fun ltxjavSearchFindsTheCardByCodeAndTheEmbedHasThePlaylist() {
+        val base = "https://ltxjav.com"
+        val search = page("ltxjav-search-kakei.html", base)
+        val cards = "a.vid-card[href^=/video/]"
+        assertEquals("$base/video/ssni-737", JavStreamParser.findPage(search, cards, "a.vid-card", "SSNI-737", base))
+        assertNull(JavStreamParser.findPage(search, cards, "a.vid-card", "SSNI-73", base))
+        assertEquals("ssni-737", JavStreamParser.ltxjavSlug("$base/video/ssni-737"))
+        val embed = javaClass.getResource("/javstream/ltxjav-embed-ssni-737.html")!!.readText()
+        assertEquals("https://media8.ltxjav.com/videos/ssni-737/playlist.m3u8", JavStreamParser.ltxjavStream(embed))
+        assertEquals("https://x.test/a?b=1&c=2", JavStreamParser.ltxjavStream("""file: "https:\/\/x.test\/a?b=1\u0026c=2","""))
+        assertNull(JavStreamParser.ltxjavStream("no player here"))
+    }
+
+    @Test fun pikpakCatalogFindsJavdbCodesAndTheirFiles() {
+        val index = PikCatalogIndex(MyPikPakParser.parseCatalog(javaClass.getResource("/javstream/pikpak-catalog-slice.json")!!.readText()))
+        // JavDB writes `MIUM-1480`, the share keeps `300MIUM-1480`.
+        assertEquals("300MIUM-1480", index.find(JavStreamParser.normalizeCode("MIUM-1480"))?.code)
+        assertNull(index.find("MIDA-605"))
+        val folder = MyPikPakParser.folderIdFromPath(index.pathOf(index.find("MIUM-1480")!!.movie))
+        assertTrue(folder.isNotBlank())
+        val files = listOf(
+            ProxyBrowseItem("1", "300MIUM-1480【LTX_60FPS】.mp4", "drive#file"),
+            ProxyBrowseItem("2", "NOTHING-1.mp4", "drive#file"),
+        )
+        assertEquals(listOf("1"), MyPikPakParser.filesForCode(files, "MIUM-1480").map { it.id })
+    }
 }

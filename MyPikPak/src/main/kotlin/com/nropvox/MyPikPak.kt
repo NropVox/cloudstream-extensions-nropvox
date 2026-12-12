@@ -28,6 +28,7 @@ import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -36,6 +37,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLEncoder
 
 const val MYPIKPAK_PREF_FILE = "MyPikPak"
@@ -239,7 +241,6 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
                 episode = i + 1
                 posterUrl = entry?.movie?.coverUrl?.takeIf { it.startsWith("https://") }
                 runTime = f.duration?.takeIf { it > 0 }?.let { ((it + 30) / 60).toInt() }
-                description = entry?.let { e -> index.actressesOf(e.movie).joinToString(", ") { it.name }.ifBlank { null } }
             }
         }
         val actress = folder?.a?.let { index.catalog.actresses[it.toString()] }
@@ -261,7 +262,21 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
         val playData = tryParseJson<PikPlayData>(data) ?: return false
         if (playData.files.isEmpty()) return false
         val results = coroutineScope {
-            playData.files.map { file ->
+            // SubtitleCat (from the JavExtractors plugin, a no-op without it) is searched alongside the play calls.
+            val subtitles = playData.files.firstNotNullOfOrNull { MyPikPakParser.extractCode(it.name) }?.let { code ->
+                async {
+                    try {
+                        withTimeoutOrNull(SUBTITLE_TIMEOUT_MS) {
+                            loadExtractor("https://subtitlecat.com/?query=$code", subtitleCallback, callback)
+                        } ?: Log.w(name, "$code: SubtitleCat timed out")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(name, "$code: SubtitleCat failed: ${e.message}")
+                    }
+                }
+            }
+            val played = playData.files.map { file ->
                 async {
                     try {
                         file to play(file.id)
@@ -272,6 +287,8 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
                     }
                 }
             }.awaitAll().filterNotNull()
+            subtitles?.await()
+            played
         }
         var emitted = 0
         // Originals of every file first, then the HLS transcodes, so the original is always the default pick.
@@ -299,6 +316,7 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
         private const val PAGE_SIZE = 40
         private const val MAX_PAGES = 20
         private const val PLAY_ATTEMPTS = 3
+        private const val SUBTITLE_TIMEOUT_MS = 20_000L
         private const val FOLDER_TTL_MS = 10 * 60 * 1000L
         private const val CATALOG_TTL_MS = 6 * 60 * 60 * 1000L
     }

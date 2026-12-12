@@ -1,0 +1,661 @@
+{
+ "version": 1,
+ "root": "VP7IOyfgYMS2rEYv-U0YAEWko2",
+ "rootFolder": "AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6",
+ "actresses": {
+  "1127": {
+   "name": "Tsuno Miho",
+   "jp": "通野未帆",
+   "i": "https://c0.jdbstatic.com/avatars/05/05OX.jpg"
+  },
+  "657": {
+   "name": "Mitake Suzu",
+   "jp": "美竹鈴",
+   "i": "https://c0.jdbstatic.com/avatars/z4/z407.jpg"
+  },
+  "468": {
+   "name": "Kirishima Reona",
+   "jp": "霧島里緒菜",
+   "i": "https://c0.jdbstatic.com/avatars/1z/1z5J.jpg"
+  },
+  "590": {
+   "name": "Matsumoto Ichika",
+   "jp": "松本一香",
+   "i": "https://c0.jdbstatic.com/avatars/ao/AOqm.jpg"
+  }
+ },
+ "studios": {
+  "chijoheaven": {
+   "name": "Chijo Heaven",
+   "prefixes": [
+    "CJOD"
+   ]
+  },
+  "faleno": {
+   "name": "Faleno",
+   "prefixes": [
+    "FCD",
+    "FCDSS",
+    "FNS",
+    "FSD",
+    "FSDSS"
+   ]
+  },
+  "janes": {
+   "name": "Janes",
+   "prefixes": [
+    "DJSK"
+   ]
+  },
+  "kirakira": {
+   "name": "kira*kira",
+   "prefixes": [
+    "BLK"
+   ]
+  },
+  "atenaeizou": {
+   "name": "Atena Eizou",
+   "prefixes": [
+    "AIAS"
+   ]
+  },
+  "muku": {
+   "name": "Muku",
+   "prefixes": [
+    "MUDR",
+    "MUKC"
+   ]
+  },
+  "babyentertainment": {
+   "name": "BabyEntertainment",
+   "prefixes": [
+    "DAKH",
+    "DBEB"
+   ]
+  },
+  "vrproduc": {
+   "name": "V&R PRODUC",
+   "prefixes": [
+    "VANDR",
+    "VRKM",
+    "VRTM"
+   ]
+  },
+  "hibino": {
+   "name": "Hibino",
+   "prefixes": [
+    "HBAD"
+   ]
+  },
+  "auroraproject": {
+   "name": "Aurora Project",
+   "prefixes": [
+    "APNS"
+   ]
+  },
+  "nagaestyle": {
+   "name": "Nagae Style",
+   "prefixes": [
+    "NSFS",
+    "NSPS"
+   ]
+  },
+  "bazooka": {
+   "name": "BAZOOKA",
+   "prefixes": [
+    "BAZX",
+    "MDBK"
+   ]
+  },
+  "oppai": {
+   "name": "OPPAI",
+   "prefixes": [
+    "PPPD",
+    "PPPE"
+   ]
+  },
+  "rocket": {
+   "name": "ROCKET",
+   "prefixes": [
+    "RCT",
+    "RCTD",
+    "RTP"
+   ]
+  },
+  "firststar": {
+   "name": "First Star",
+   "prefixes": [
+    "CHUC",
+    "FSRE",
+    "KNMB",
+    "KSWP"
+   ]
+  },
+  "ebody": {
+   "name": "E-BODY",
+   "prefixes": [
+    "BOD",
+    "EBOD",
+    "EBWH"
+   ]
+  },
+  "skyushiroto": {
+   "name": "Skyu Shiroto",
+   "prefixes": [
+    "SIRO"
+   ]
+  },
+  "dreamticket": {
+   "name": "Dream Ticket",
+   "prefixes": [
+    "BLD",
+    "CMD",
+    "PED",
+    "VDD"
+   ]
+  },
+  "maxing": {
+   "name": "MAXING",
+   "prefixes": [
+    "MAX",
+    "MXGS",
+    "MXSPS"
+   ]
+  },
+  "glayz": {
+   "name": "Glay'z",
+   "prefixes": [
+    "MIX"
+   ]
+  },
+  "realworks": {
+   "name": "Real Works",
+   "prefixes": [
+    "REAL"
+   ]
+  },
+  "planetplus": {
+   "name": "Planet Plus",
+   "prefixes": [
+    "AMBI",
+    "CLOT",
+    "HDKA",
+    "NACR"
+   ]
+  },
+  "maxa": {
+   "name": "Max A",
+   "prefixes": [
+    "XV",
+    "XVSR"
+   ]
+  },
+  "honnaka": {
+   "name": "Hon Naka",
+   "prefixes": [
+    "HMN",
+    "HND",
+    "HNDS",
+    "HODV"
+   ]
+  },
+  "avscollectors": {
+   "name": "AVS collector's",
+   "prefixes": [
+    "AVSA",
+    "DKAVSA",
+    "TAAK"
+   ]
+  },
+  "aromaplanning": {
+   "name": "Aroma Planning",
+   "prefixes": [
+    "AARM"
+   ]
+  },
+  "uchukikaku": {
+   "name": "Uchu Kikaku",
+   "prefixes": [
+    "MDS"
+   ]
+  },
+  "das": {
+   "name": "Das",
+   "prefixes": [
+    "DASD",
+    "DASS",
+    "DSOD"
+   ]
+  },
+  "tameikegoro": {
+   "name": "Tameike Goro",
+   "prefixes": [
+    "MEYD",
+    "MFYD"
+   ]
+  },
+  "tma": {
+   "name": "TMA",
+   "prefixes": [
+    "CSCT",
+    "ID",
+    "T"
+   ]
+  },
+  "premium": {
+   "name": "PREMIUM",
+   "prefixes": [
+    "PBD",
+    "PGD",
+    "PRED"
+   ]
+  },
+  "ienergy": {
+   "name": "Ienergy",
+   "prefixes": [
+    "IBW",
+    "IENF",
+    "IESP"
+   ]
+  },
+  "fitch": {
+   "name": "Fitch",
+   "prefixes": [
+    "JUFD",
+    "JUFE"
+   ]
+  },
+  "kawaii": {
+   "name": "kawaii",
+   "prefixes": [
+    "CAWB",
+    "CAWD",
+    "KAWD"
+   ]
+  },
+  "karma": {
+   "name": "Karma",
+   "prefixes": [
+    "KAM"
+   ]
+  },
+  "waapentertainment": {
+   "name": "Waap Entertainment",
+   "prefixes": [
+    "ECB",
+    "WFR"
+   ]
+  },
+  "plum": {
+   "name": "Plum",
+   "prefixes": [
+    "HR"
+   ]
+  },
+  "deeps": {
+   "name": "Deep's",
+   "prefixes": [
+    "DVDES",
+    "DVDMS",
+    "DVMM",
+    "FLVA"
+   ]
+  },
+  "celebnotomo": {
+   "name": "Celeb no Tomo",
+   "prefixes": [
+    "CEAD",
+    "CEMD",
+    "CESD",
+    "CETD"
+   ]
+  },
+  "wanzfactory": {
+   "name": "Wanz Factory",
+   "prefixes": [
+    "BMW",
+    "WAAA",
+    "WANZ"
+   ]
+  },
+  "nadeshiko": {
+   "name": "Nadeshiko",
+   "prefixes": [
+    "NATR",
+    "NIN"
+   ]
+  },
+  "venus": {
+   "name": "VENUS",
+   "prefixes": [
+    "VAGU",
+    "VEMA",
+    "VENU",
+    "VENX"
+   ]
+  },
+  "naturalhigh": {
+   "name": "Natural High",
+   "prefixes": [
+    "NHDT",
+    "NHDTA",
+    "NHDTB",
+    "NHDTC"
+   ]
+  },
+  "hunter": {
+   "name": "Hunter",
+   "prefixes": [
+    "HUNTB",
+    "HUNTC"
+   ]
+  },
+  "takaraeizo": {
+   "name": "Takara Eizo",
+   "prefixes": [
+    "ALDN",
+    "NTRD"
+   ]
+  },
+  "gloryquest": {
+   "name": "Glory Quest",
+   "prefixes": [
+    "GGE",
+    "GVG",
+    "GVH"
+   ]
+  },
+  "attackers": {
+   "name": "Attackers",
+   "prefixes": [
+    "ADN",
+    "ATID",
+    "JBD",
+    "RBD",
+    "RBK",
+    "SAME",
+    "SHKD",
+    "SSPD",
+    "YUJ"
+   ]
+  },
+  "momotaroeizo": {
+   "name": "Momotaro Eizo",
+   "prefixes": [
+    "YMDD"
+   ]
+  },
+  "ruby": {
+   "name": "Ruby",
+   "prefixes": [
+    "AED"
+   ]
+  },
+  "hmp": {
+   "name": "h.m.p",
+   "prefixes": [
+    "HMPD"
+   ]
+  },
+  "crystaleizo": {
+   "name": "Crystal Eizo",
+   "prefixes": [
+    "EKDV",
+    "MADV",
+    "MASE",
+    "NITR"
+   ]
+  },
+  "ideapocket": {
+   "name": "Idea Pocket",
+   "prefixes": [
+    "CKCK",
+    "IPBZ",
+    "IPTD",
+    "IPX",
+    "IPZ",
+    "IPZZ",
+    "PFES",
+    "SUPD"
+   ]
+  },
+  "bigmorkal": {
+   "name": "Big Morkal",
+   "prefixes": [
+    "BGN"
+   ]
+  },
+  "centervillage": {
+   "name": "Center Village",
+   "prefixes": [
+    "GOUL",
+    "JRZD",
+    "JRZE",
+    "XMOM"
+   ]
+  },
+  "alicejapan": {
+   "name": "Alice JAPAN",
+   "prefixes": [
+    "AJVR",
+    "DV",
+    "DVAJ",
+    "NDV"
+   ]
+  },
+  "kmproduce": {
+   "name": "K M Produce",
+   "prefixes": [
+    "MKMP",
+    "XRW"
+   ]
+  },
+  "s1no1style": {
+   "name": "S1 NO.1 STYLE",
+   "prefixes": [
+    "OFJE",
+    "ONED",
+    "SIVR",
+    "SNIS",
+    "SNOS",
+    "SOE",
+    "SONE",
+    "SSIS",
+    "SSNI"
+   ]
+  },
+  "madonna": {
+   "name": "MADONNA",
+   "prefixes": [
+    "ACHJ",
+    "JUC",
+    "JUL",
+    "JUQ",
+    "JUR",
+    "JUVR",
+    "JUX",
+    "JUY",
+    "ROE",
+    "URE"
+   ]
+  },
+  "moodyz": {
+   "name": "MOODYZ",
+   "prefixes": [
+    "MDVR",
+    "MIAA",
+    "MIAB",
+    "MIAD",
+    "MIAE",
+    "MIBD",
+    "MIDA",
+    "MIDD",
+    "MIDE",
+    "MIDV",
+    "MIGD",
+    "MIMK",
+    "MIRD",
+    "MIZD"
+   ]
+  },
+  "sodcreate": {
+   "name": "SOD Create",
+   "prefixes": [
+    "GANA",
+    "SDAB",
+    "SDAM",
+    "SDDE",
+    "SDEN",
+    "SDHS",
+    "SDJS",
+    "SDMU",
+    "SDNM",
+    "SODS",
+    "STAR",
+    "STARS",
+    "START"
+   ]
+  },
+  "prestige": {
+   "name": "Prestige",
+   "prefixes": [
+    "ABF",
+    "ABP",
+    "ABS",
+    "ABW",
+    "CHN",
+    "DOC",
+    "DOCP",
+    "MAS",
+    "ONE",
+    "ONEZ",
+    "WAT"
+   ]
+  }
+ },
+ "folders": {
+  "3": {
+   "name": "2. Update 12-08【LTX - 164V】",
+   "path": "AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6/AAHLU-nEEiR_pmLzKPQFVPx5o2_VP8"
+  },
+  "12": {
+   "name": "2. Update 12-11【LTX - 116V】",
+   "path": "AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6/AAHfbBOdav6mDLxma_Zw9xj_o2_VP8"
+  },
+  "25": {
+   "name": "2. Update 12-12【LTX - 216V】",
+   "path": "AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6/AAH36_mIkH98bOQNlwomdf5Ko2_VP8"
+  },
+  "13": {
+   "name": "2. Update 12-09【LTX - 194V】",
+   "path": "AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6/AAHBg41oEiR_pmLzKPQ40FZDo2_VP8"
+  },
+  "0": {
+   "name": "2. Update 11-24【LTX - 225V】",
+   "path": "AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6/AAAIALoZd2Z775loWCN3VILvo2_VP7"
+  },
+  "1": {
+   "name": "Tsuno Miho【通野未帆 - LTX - 14V】",
+   "path": "AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6/AAAOuMGCOOgcif6zhExFMT7do2_VP7",
+   "a": 1127
+  }
+ },
+ "movies": {
+  "300MIUM-1480": {
+   "a": [],
+   "d": "2026-12-11",
+   "f": 12,
+   "cover_url": "https://c0.jdbstatic.com/covers/6d/6dOAEn.jpg",
+   "r": 4.48,
+   "v": 96,
+   "n": 0
+  },
+  "259LUXU-1901": {
+   "a": [],
+   "d": "2026-12-11",
+   "f": 12,
+   "cover_url": "https://c0.jdbstatic.com/covers/xa/xARw16.jpg",
+   "r": 3.87,
+   "v": 217,
+   "n": 0
+  },
+  "107SENN-006": {
+   "a": [
+    468
+   ],
+   "d": "2026-11-24",
+   "f": 0,
+   "cover_url": "https://c0.jdbstatic.com/covers/wr/WrQ8p.jpg",
+   "r": 4.17,
+   "v": 210,
+   "n": 0
+  },
+  "200GANA-873": {
+   "a": [],
+   "d": "2026-12-08",
+   "f": 3,
+   "cover_url": "https://c0.jdbstatic.com/covers/pq/PqyvE.jpg",
+   "r": 4.47,
+   "v": 132,
+   "n": 0
+  },
+  "200GANA-3477": {
+   "a": [],
+   "d": "2026-12-11",
+   "f": 12,
+   "cover_url": "https://c0.jdbstatic.com/covers/3n/3nOME9.jpg",
+   "r": 4.58,
+   "v": 32,
+   "n": 0
+  },
+  "200GANA-3497": {
+   "a": [],
+   "d": "2026-12-09",
+   "f": 13,
+   "cover_url": "https://c0.jdbstatic.com/covers/zn/ZN8gm7.jpg",
+   "r": 4.6,
+   "v": 54,
+   "n": 0
+  },
+  "YMDS-304": {
+   "a": [],
+   "d": "2026-12-11",
+   "f": 12,
+   "cover_url": "https://c0.jdbstatic.com/covers/dr/DRXkzM.jpg",
+   "r": 4.63,
+   "v": 8,
+   "n": 0
+  },
+  "259LUXU-1024": {
+   "a": [
+    657
+   ],
+   "d": "2026-12-12",
+   "f": 25,
+   "cover_url": "https://c0.jdbstatic.com/covers/05/05R8q.jpg",
+   "r": 4.26,
+   "v": 238,
+   "n": 1
+  },
+  "300NTK-300": {
+   "a": [],
+   "d": "2026-12-12",
+   "f": 25,
+   "cover_url": "https://c0.jdbstatic.com/covers/6r/6Rkd0.jpg",
+   "r": 4.03,
+   "v": 104,
+   "n": 1
+  },
+  "390JAC-102": {
+   "a": [
+    590
+   ],
+   "d": "2026-12-12",
+   "f": 25,
+   "cover_url": "https://c0.jdbstatic.com/covers/rr/RrYkg.jpg",
+   "r": 4.17,
+   "v": 233,
+   "n": 1
+  }
+ }
+}

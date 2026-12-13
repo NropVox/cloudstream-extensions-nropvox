@@ -78,6 +78,11 @@ class MyPikPakClient(
         return out
     }
 
+    /** Forgets a cached listing, so a bad answer (empty page, throttled proxy) isn't served again for [FOLDER_TTL_MS]. */
+    private suspend fun dropCachedFolder(folderId: String?) {
+        folderLock.withLock { folderCache.remove(folderId ?: "") }
+    }
+
     // ---- play ----
 
     /**
@@ -168,9 +173,23 @@ class MyPikPakClient(
 
     private suspend fun fetchCatalog(): PikCatalogIndex {
         try {
-            val top = listFolder(null).firstOrNull { it.isFolder } ?: throw ErrorLoadingException("share root is empty")
-            val filterFolder = listFolder(top.id).firstOrNull { it.isFolder && MyPikPakParser.isFilterFolder(it.name) }
-                ?: throw ErrorLoadingException("no catalog folder in the share")
+            val roots = listFolder(null).filter { it.isFolder }
+            if (roots.isEmpty()) {
+                dropCachedFolder(null)
+                throw ErrorLoadingException("share root is empty")
+            }
+            // The filter folder normally sits in the first root folder; fall back to the other root folders and the root itself.
+            var filterFolder: ProxyBrowseItem? = null
+            for (parent in roots.map { it.id }) {
+                filterFolder = listFolder(parent).firstOrNull { it.isFolder && MyPikPakParser.isFilterFolder(it.name) }
+                if (filterFolder != null) break
+                dropCachedFolder(parent)
+            }
+            filterFolder = filterFolder ?: roots.firstOrNull { MyPikPakParser.isFilterFolder(it.name) }
+            if (filterFolder == null) {
+                dropCachedFolder(null)
+                throw ErrorLoadingException("no catalog folder in the share (looked in ${roots.size} root folder(s): ${roots.joinToString { it.name }})")
+            }
             val file = MyPikPakParser.latestCatalog(listFolder(filterFolder.id))
                 ?: throw ErrorLoadingException("no pikpak-catalog JSON in ${filterFolder.name}")
             val url = play(file.id, "original").streams.firstOrNull { it.url.startsWith("http") }?.url

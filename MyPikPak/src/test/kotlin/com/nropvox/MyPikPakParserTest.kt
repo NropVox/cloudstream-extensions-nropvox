@@ -85,6 +85,43 @@ class MyPikPakParserTest {
         assertEquals("https://c0.jdbstatic.com/covers/wr/WrQ8p.jpg", idx.collectionFolders.last().cover)
     }
 
+    @Test fun catalogFileWithVersionPrefixIsPicked() {
+        // 2026-12-14: V3 of the share renamed the file to "V3 - pikpak-catalog-<date>.json".
+        val items = MyPikPakParser.parseBrowse(res("browse_filter_folder_v3.json")).items
+        val latest = MyPikPakParser.latestCatalog(items)!!
+        assertEquals("V3 - pikpak-catalog-2026-12-14.json", latest.name)
+        assertEquals("VP8npqdGqWkYl8iPoBZM6bTCo2", latest.id)
+        assertTrue(MyPikPakParser.isFilterFolder("1. TamperMonkey Filter V3.1"))
+    }
+
+    @Test fun catalogV2KeysMoviesByFileIdAndUsesPlainFolderIds() {
+        val idx = PikCatalogIndex(MyPikPakParser.parseCatalog(res("catalog_v2_slice.json")))
+        // BEB-076 sits in two folders as two files; it is listed once, as the newest copy.
+        assertEquals(5, idx.entries.size)
+        val beb = idx.find("BEB-076")!!
+        assertEquals("2026-12-08", beb.movie.d)
+        assertEquals("https://c0.jdbstatic.com/covers/ne/neBAm.jpg", beb.movie.coverUrl)
+        assertEquals("VP8DaM4kcuDJCiTc0bkdVLndo2", idx.pathOf(beb.movie))
+        assertEquals("300MIUM-1480", idx.find("MIUM-1480")!!.code)
+        assertEquals(1, idx.latest.count { it.code == "BEB-076" })
+        // A movie with no cover in the catalog has none rather than an empty string.
+        assertNull(idx.find("259LUXU-1904")!!.movie.coverUrl)
+        // Folder rows still count every copy, so the Update folder of the older BEB-076 file keeps its cover.
+        assertEquals("https://c0.jdbstatic.com/covers/ne/neBAm.jpg", idx.collectionFolders.first { it.folder.name.contains("12-07") }.cover)
+        // Plain ids in share URLs pass through to the folder id.
+        val url = MyPikPakParser.shareUrl(idx.pathOf(beb.movie), beb.code)
+        assertEquals("VP8DaM4kcuDJCiTc0bkdVLndo2", MyPikPakParser.parseShareUrl(url)!!.folderId())
+    }
+
+    @Test fun codeWithLetterSuffixFindsItsFile() {
+        // Catalog BEB-076, file "BEB-076A【LTX】….mp4" in the folder listing.
+        val files = MyPikPakParser.filesForCode(
+            listOf(ProxyBrowseItem("VP8D53AtFostK15aQor6OC1Xo2", "BEB-076A【LTX】Arisa Aizawa.mp4", "drive#file", 1)),
+            "BEB-076",
+        )
+        assertEquals(1, files.size)
+    }
+
     @Test fun searchMatchesCodesAliasesAndActresses() {
         val idx = catalog
         assertEquals(listOf("300MIUM-1480"), idx.search("mium-1480").map { it.code })

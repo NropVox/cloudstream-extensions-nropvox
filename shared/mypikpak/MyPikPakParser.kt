@@ -110,11 +110,11 @@ object MyPikPakParser {
 
     // ---- The catalog file inside the share ----
 
-    private val CATALOG_RE = Regex("""^pikpak-catalog-(\d{4}-\d{2}-\d{2})\.json$""", RegexOption.IGNORE_CASE)
+    private val CATALOG_RE = Regex("""pikpak-catalog-(\d{4}-\d{2}-\d{2})\.json$""", RegexOption.IGNORE_CASE)
 
     fun isFilterFolder(name: String) = name.contains("TamperMonkey", ignoreCase = true) || name.contains("Filter", ignoreCase = true)
 
-    /** The newest `pikpak-catalog-YYYY-MM-DD.json` of a folder listing. */
+    /** The newest `[V3 - ]pikpak-catalog-YYYY-MM-DD.json` of a folder listing; the file name may carry a prefix. */
     fun latestCatalog(items: List<ProxyBrowseItem>): ProxyBrowseItem? =
         items.filter { !it.isFolder }
             .mapNotNull { item -> CATALOG_RE.find(item.name.trim())?.let { it.groupValues[1] to item } }
@@ -204,7 +204,11 @@ class PikCatalogIndex(val catalog: PikCatalog) {
 
     data class FolderEntry(val index: Int, val folder: PikFolder, val latest: String?, val cover: String?)
 
-    val entries: List<Entry> = catalog.movies.map { Entry(it.key, it.value) }
+    /** Every catalog movie. Version 2 lists a code once per file, so a code in two folders appears twice here. */
+    private val allEntries: List<Entry> = catalog.movies.map { (key, movie) -> Entry(movie.id?.ifBlank { null } ?: key, movie) }
+
+    /** One entry per code (the most recently added copy), for rows, search and lookups. */
+    val entries: List<Entry> = allEntries.groupBy { it.code }.values.map { copies -> copies.maxByOrNull { it.movie.d.orEmpty() }!! }
 
     private val byCanon: Map<String, Entry> = entries.associateBy { MyPikPakParser.canonCode(it.code) }
 
@@ -237,7 +241,9 @@ class PikCatalogIndex(val catalog: PikCatalog) {
     fun pathOf(movie: PikMovie): String =
         movie.f?.let { catalog.folders[it.toString()]?.path } ?: catalog.rootFolder
 
-    private val moviesByFolder: Map<Int, List<Entry>> by lazy { latest.filter { it.movie.f != null }.groupBy { it.movie.f!! } }
+    private val moviesByFolder: Map<Int, List<Entry>> by lazy {
+        allEntries.sortedWith(newestFirst).filter { it.movie.f != null }.groupBy { it.movie.f!! }
+    }
 
     private val folderEntries: List<FolderEntry> by lazy {
         catalog.folders.mapNotNull { (key, folder) ->

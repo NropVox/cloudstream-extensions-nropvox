@@ -3,7 +3,11 @@ package com.nropvox
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonProperty
 
-/** `pikpak-catalog-YYYY-MM-DD.json`, the 98tang userscript's metadata file kept in the share itself. */
+/**
+ * `pikpak-catalog-YYYY-MM-DD.json` (since V3 prefixed `V3 - `), the 98tang userscript's metadata file kept in the share
+ * itself. Version 1 keys [movies] by code and gives folder paths as `<root seg>/<folder seg>`; version 2 keys them by
+ * PikPak file id (the code is in [PikMovie.id]) and gives plain folder ids.
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class PikCatalog(
     val version: Int = 0,
@@ -29,19 +33,24 @@ data class PikStudio(val name: String = "", val prefixes: List<String> = emptyLi
 data class PikFolder(val name: String = "", val path: String = "", val a: Int? = null)
 
 /**
- * [a] actress indexes, [d] date added to the share (not the release date), [f] folder index (null = top folder),
- * [r] javdb rating out of 5 with [v] votes, [n] 1 = flagged new.
+ * [id] code (version 2; version 1 uses the map key), [a] actress indexes, [d] date added to the share (not the release
+ * date), [f] folder index (null = top folder), [c] cover (version 1: `cover_url`), [r] javdb rating out of 5 with [v]
+ * votes, [n] 1 = flagged new.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class PikMovie(
+    val id: String? = null,
     val a: List<Int> = emptyList(),
     val d: String? = null,
     val f: Int? = null,
-    @JsonProperty("cover_url") val coverUrl: String? = null,
+    val c: String? = null,
+    @JsonProperty("cover_url") val legacyCoverUrl: String? = null,
     val r: Double? = null,
     val v: Int? = null,
     val n: Int? = null,
-)
+) {
+    val coverUrl: String? get() = c?.ifBlank { null } ?: legacyCoverUrl?.ifBlank { null }
+}
 
 /** mypikpak-proxy `GET /browse/:share[/:folder]`. */
 @JsonIgnoreProperties(ignoreUnknown = true)

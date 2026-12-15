@@ -1,0 +1,130 @@
+{
+ "version": 2,
+ "root": "VP7IOyfgYMS2rEYv-U0YAEWko2",
+ "rootFolder": "VP6KMuCRsV8nHIdKmWWo7Rn7o2",
+ "actresses": {
+  "3": {
+   "name": "Mitake Suzu",
+   "jp": "美竹鈴",
+   "i": "https://c0.jdbstatic.com/avatars/z4/z407.jpg"
+  },
+  "1432": {
+   "name": "Aizawa Arisa",
+   "jp": "",
+   "i": null
+  },
+  "991": {
+   "name": "Kirishima Reona",
+   "jp": "霧島里緒菜",
+   "i": "https://c0.jdbstatic.com/avatars/1z/1z5J.jpg"
+  },
+  "397": {
+   "name": "Tsuno Miho",
+   "jp": "通野未帆",
+   "i": "https://c0.jdbstatic.com/avatars/05/05OX.jpg"
+  }
+ },
+ "studios": {},
+ "folders": {
+  "3": {
+   "name": "2. Update 12-08【LTX - 164V】",
+   "path": "VP8DaM4kcuDJCiTc0bkdVLndo2"
+  },
+  "0": {
+   "name": "2. Update 11-24【LTX - 225V】",
+   "path": "VP7AO535F6LNQ99HoW5vVMdLo2"
+  },
+  "28": {
+   "name": "Suzu Mitake【美竹すず - LTX - 14V】",
+   "path": "VP6KMuCfsV8nHIdKmWWo7Rwro2",
+   "a": 3
+  },
+  "1": {
+   "name": "Tsuno Miho【通野未帆 - LTX - 15V】",
+   "path": "VP7Gg-ZiWCyqJbicfQFdMXt5o2",
+   "a": 397
+  },
+  "12": {
+   "name": "2. Update 12-11【LTX - 116V】",
+   "path": "VP8XVzR9CjoQoPpJkrto911bo2"
+  },
+  "2": {
+   "name": "2. Update 12-07【LTX - 203V】",
+   "path": "VP89PoKJy0aiEq6v2IyXt95-o2"
+  },
+  "21": {
+   "name": "JAV LTX 98Tang【Official】",
+   "path": "VP6KMuCRsV8nHIdKmWWo7Rn7o2"
+  }
+ },
+ "movies": {
+  "VP7AF1UJWCyqJbicfQFaEiH0o2": {
+   "id": "107SENN-006",
+   "a": [
+    991
+   ],
+   "f": 0,
+   "d": "2026-11-24",
+   "c": "https://c0.jdbstatic.com/covers/wr/WrQ8p.jpg",
+   "r": 4.17,
+   "v": 210,
+   "n": 0
+  },
+  "VP8ZkuGNXL9Q2Ntd4DNmRcQno2": {
+   "id": "259LUXU-1024",
+   "a": [
+    3
+   ],
+   "f": 28,
+   "d": "2026-12-12",
+   "c": "https://c0.jdbstatic.com/covers/05/05R8q.jpg",
+   "r": 4.26,
+   "v": 238,
+   "n": 0
+  },
+  "VP8YiAuf5pcfhvMlLXn9BEGOo2": {
+   "id": "300MIUM-1480",
+   "a": [],
+   "f": 12,
+   "d": "2026-12-11",
+   "c": "https://c0.jdbstatic.com/covers/6d/6dOAEn.jpg",
+   "r": 4.42,
+   "v": 96,
+   "n": 0
+  },
+  "VP8D53AtFostK15aQor6OC1Xo2": {
+   "id": "BEB-076",
+   "a": [
+    1432
+   ],
+   "f": 2,
+   "d": "2026-12-07",
+   "c": "https://c0.jdbstatic.com/covers/ne/neBAm.jpg",
+   "r": 4.46,
+   "v": 823,
+   "n": 0
+  },
+  "VP8Ibla0tj-xW2v0f85QjE3Lo2": {
+   "id": "BEB-076",
+   "a": [
+    1432
+   ],
+   "f": 3,
+   "d": "2026-12-08",
+   "c": "https://c0.jdbstatic.com/covers/ne/neBAm.jpg",
+   "r": 4.46,
+   "v": 823,
+   "n": 0
+  },
+  "VP6KMuC_sV8nHIdKmWWo7Rq2o2": {
+   "id": "259LUXU-1904",
+   "a": [],
+   "f": 21,
+   "d": "2026-11-13",
+   "c": null,
+   "r": null,
+   "v": null,
+   "n": 0
+  }
+ }
+}

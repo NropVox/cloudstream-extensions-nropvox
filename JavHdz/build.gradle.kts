@@ -1,4 +1,4 @@
-version = 16
+version = 17
 
 cloudstream {
     authors = listOf("NropVox")
@@ -15,7 +15,7 @@ cloudstream {
      **/
     status = 1 // will be 3 if unspecified
     tvTypes = listOf("NSFW")
-    iconUrl = "https://javhdz.men/favicon.ico"
+    iconUrl = "https://javhdz.to/favicon.ico"
 
     requiresResources = true
     isCrossPlatform = false

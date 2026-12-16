@@ -78,7 +78,7 @@ class JavFC2 : MainAPI() {
 
     override suspend fun search(query: String, page: Int): SearchResponseList {
         val encodedQuery = URLEncoder.encode(query, "UTF-8")
-        val url = "$mainUrl/search/?q=$encodedQuery&per_page=${(page - 1) * 24}"
+        val url = "$mainUrl/search?q=$encodedQuery&per_page=${(page - 1) * 24}"
         val document = site.get(url).document
         val results = JavFC2Parser.cards(document).map { it.toSearchResponse() }
 
@@ -170,8 +170,12 @@ internal object JavFC2Parser {
     fun watchPoster(document: Element): String? =
         (document.selectFirst(".modern-watch-poster img") ?: document.selectFirst("#info img"))?.attr("src")
 
-    fun streamUrl(document: Element): String? = document.select("#player-div script").firstNotNullOfOrNull { script ->
-        srcRegex.find(script.data().replace("\\/", "/"))?.groupValues?.get(1)
+    // The player script moved out of #player-div into .modern-player-shell, so read every inline script with a
+    // sources list instead of depending on its wrapper.
+    fun streamUrl(document: Element): String? = document.select("script").firstNotNullOfOrNull { script ->
+        val data = script.data()
+        if ("sources" !in data) return@firstNotNullOfOrNull null
+        srcRegex.find(data.replace("\\/", "/"))?.groupValues?.get(1)
     }
 }
 

@@ -89,4 +89,24 @@ class JavFC2ParserTest {
         assertEquals("/poster.jpg", JavFC2Parser.watchPoster(document))
         assertEquals("https://stream.example/playlist", JavFC2Parser.streamUrl(document))
     }
+
+    @Test
+    fun readsHlsUrlFromPlayerShellOutsidePlayerDiv() {
+        val document = Jsoup.parse(
+            """
+            <div class="modern-player-shell"><div class="movie-payer modern-cinema-player">
+              <video id="play"></video>
+              <script>
+                var ovoo_player = createOvooPlayer("play", {
+                  sources: [ { src: "https://stream.example/hello/getdonal/53yvh3y35a6f", type: 'application\/x-mpegURL'} ],
+                });
+                var clickadu = "https://ads.example/1996330/";
+              </script>
+            </div></div>
+            <script>var other = { src: "https://cdn.example/not-the-stream.js" };</script>
+            """.trimIndent()
+        )
+
+        assertEquals("https://stream.example/hello/getdonal/53yvh3y35a6f", JavFC2Parser.streamUrl(document))
+    }
 }

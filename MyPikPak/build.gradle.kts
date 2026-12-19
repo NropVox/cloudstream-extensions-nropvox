@@ -1,11 +1,11 @@
 import java.util.Properties
 
-version = 6
+version = 8
 
 cloudstream {
     authors = listOf("NropVox")
     language = "en"
-    description = "JAV LTX 98Tang PikPak share, played in full through your mypikpak-proxy Worker. Covers, actresses, studios and ratings come from the share's own catalog JSON. Needs the proxy API key (settings)."
+    description = "98Tang PikPak: the JAV LTX 98Tang PikPak share, played in full through your mypikpak-proxy Worker. Covers, actresses, studios and ratings come from the share's own catalog JSON. Needs the proxy API key (settings)."
     status = 1
     tvTypes = listOf("NSFW")
     iconUrl = "https://www.google.com/s2/favicons?domain=mypikpak.com&sz=%size%"

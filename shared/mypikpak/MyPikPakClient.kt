@@ -178,14 +178,16 @@ class MyPikPakClient(
                 dropCachedFolder(null)
                 throw ErrorLoadingException("share root is empty")
             }
-            // The filter folder normally sits in the first root folder; fall back to the other root folders and the root itself.
-            var filterFolder: ProxyBrowseItem? = null
-            for (parent in roots.map { it.id }) {
-                filterFolder = listFolder(parent).firstOrNull { it.isFolder && MyPikPakParser.isFilterFolder(it.name) }
-                if (filterFolder != null) break
-                dropCachedFolder(parent)
+            // The filter folder sits at the share root (since the 2026-12-19 re-share, next to ~600 other folders). Check
+            // there first: the older layout nested it in a wrapper folder, and walking every root folder is hundreds of calls.
+            var filterFolder: ProxyBrowseItem? = roots.firstOrNull { MyPikPakParser.isFilterFolder(it.name) }
+            if (filterFolder == null) {
+                for (parent in roots.map { it.id }.take(MAX_WRAPPER_FOLDERS)) {
+                    filterFolder = listFolder(parent).firstOrNull { it.isFolder && MyPikPakParser.isFilterFolder(it.name) }
+                    if (filterFolder != null) break
+                    dropCachedFolder(parent)
+                }
             }
-            filterFolder = filterFolder ?: roots.firstOrNull { MyPikPakParser.isFilterFolder(it.name) }
             if (filterFolder == null) {
                 dropCachedFolder(null)
                 throw ErrorLoadingException("no catalog folder in the share (looked in ${roots.size} root folder(s): ${roots.joinToString { it.name }})")
@@ -213,6 +215,7 @@ class MyPikPakClient(
 
     companion object {
         private const val MAX_PAGES = 20
+        private const val MAX_WRAPPER_FOLDERS = 3
         private const val PLAY_ATTEMPTS = 3
         private const val FOLDER_TTL_MS = 10 * 60 * 1000L
         private const val CATALOG_TTL_MS = 6 * 60 * 60 * 1000L

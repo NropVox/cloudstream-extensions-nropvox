@@ -7,7 +7,12 @@ import java.util.Base64
 
 /** Pure logic of the MyPikPak provider: PikPak path ids, file codes, the share catalog and proxy answers. */
 object MyPikPakParser {
-    const val SHARE_ID = "VP7IOyfgYMS2rEYv-U0YAEWko2"
+    /**
+     * The current share. The first one (VP7IOyfgYMS2rEYv-U0YAEWko2) was taken down by PikPak on 2026-12-19
+     * (SENSITIVE_RESOURCE); this is the re-share of the same tree, so file and folder ids are unchanged and URLs
+     * stored from the old share still resolve (the proxy is always called with this id, whatever id a URL carries).
+     */
+    const val SHARE_ID = "VP924CXFzooeEZNezrk_z1Pho2"
     const val SHARE_HOST = "https://mypikpak.com"
 
     val mapper = jacksonObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)

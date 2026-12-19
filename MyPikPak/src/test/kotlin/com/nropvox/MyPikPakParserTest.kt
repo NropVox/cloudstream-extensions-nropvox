@@ -6,23 +6,27 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Samples saved 2026-12-12 from the share VP7IOyfgYMS2rEYv-U0YAEWko2 via mypikpak-proxy, and its pikpak-catalog-2026-12-12.json. */
+/** Samples saved 2026-12-12 from the first share VP7IOyfgYMS2rEYv-U0YAEWko2 via mypikpak-proxy (and its pikpak-catalog-2026-12-12.json); the v311 listing is from the re-share VP924CXFzooeEZNezrk_z1Pho2, 2026-12-19. */
 class MyPikPakParserTest {
     private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
 
     private val catalog by lazy { PikCatalogIndex(MyPikPakParser.parseCatalog(res("catalog_slice.json"))) }
 
     @Test fun pathSegmentsDecodeToPlainIds() {
-        // Pairs checked against the recon's path_id.py and the ids the proxy lists.
-        assertEquals("VP8_0N5o8LvKwKIibkc-dbvuo2", MyPikPakParser.decodeSegment("AAH36_mIkH98bOQNlwomdf5Ko2_VP8"))
-        assertEquals("VP6KMuCRsV8nHIdKmWWo7Rn7o2", MyPikPakParser.decodeSegment("AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6"))
-        assertEquals("VP8XVzR9CjoQoPpJkrto911bo2", MyPikPakParser.decodeSegment("AAHfbBOdav6mDLxma_Zw9xj_o2_VP8"))
-        assertEquals("VP8XVzR9CjoQoPpJkrto911bo2", MyPikPakParser.decodeSegment("VP8XVzR9CjoQoPpJkrto911bo2"))
-        assertEquals("AAHfbBOdav6mDLxma_Zw9xj_o2_VP8", MyPikPakParser.encodeSegment("VP8XVzR9CjoQoPpJkrto911bo2"))
+        // Pairs checked against the recon's path_id.py and the ids the proxy listed for the first share (the segments
+        // are obfuscated with that share's id, so they decode with it, not with the current SHARE_ID).
+        val old = "VP7IOyfgYMS2rEYv-U0YAEWko2"
+        assertEquals("VP8_0N5o8LvKwKIibkc-dbvuo2", MyPikPakParser.decodeSegment("AAH36_mIkH98bOQNlwomdf5Ko2_VP8", old))
+        assertEquals("VP6KMuCRsV8nHIdKmWWo7Rn7o2", MyPikPakParser.decodeSegment("AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6", old))
+        assertEquals("VP8XVzR9CjoQoPpJkrto911bo2", MyPikPakParser.decodeSegment("AAHfbBOdav6mDLxma_Zw9xj_o2_VP8", old))
+        assertEquals("VP8XVzR9CjoQoPpJkrto911bo2", MyPikPakParser.decodeSegment("VP8XVzR9CjoQoPpJkrto911bo2", old))
+        assertEquals("AAHfbBOdav6mDLxma_Zw9xj_o2_VP8", MyPikPakParser.encodeSegment("VP8XVzR9CjoQoPpJkrto911bo2", old))
         assertEquals(
             "VP8XVzR9CjoQoPpJkrto911bo2",
-            MyPikPakParser.folderIdFromPath("AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6/AAHfbBOdav6mDLxma_Zw9xj_o2_VP8"),
+            MyPikPakParser.folderIdFromPath("AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6/AAHfbBOdav6mDLxma_Zw9xj_o2_VP8", old),
         )
+        // Plain ids (what catalog v2 stores) pass through whichever share is given.
+        assertEquals("VP8XVzR9CjoQoPpJkrto911bo2", MyPikPakParser.decodeSegment("VP8XVzR9CjoQoPpJkrto911bo2"))
     }
 
     @Test fun codesComeOutOfFileNames() {
@@ -133,19 +137,47 @@ class MyPikPakParserTest {
     }
 
     @Test fun shareUrlsRoundTrip() {
-        val url = MyPikPakParser.shareUrl("AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6/AAHfbBOdav6mDLxma_Zw9xj_o2_VP8", "300MIUM-1480")
+        val url = MyPikPakParser.shareUrl("VP6KMuCRsV8nHIdKmWWo7Rn7o2/VP8XVzR9CjoQoPpJkrto911bo2", "300MIUM-1480")
         assertEquals(
-            "https://mypikpak.com/s/VP7IOyfgYMS2rEYv-U0YAEWko2/AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6/AAHfbBOdav6mDLxma_Zw9xj_o2_VP8?code=300MIUM-1480",
+            "https://mypikpak.com/s/VP924CXFzooeEZNezrk_z1Pho2/VP6KMuCRsV8nHIdKmWWo7Rn7o2/VP8XVzR9CjoQoPpJkrto911bo2?code=300MIUM-1480",
             url,
         )
         val ref = MyPikPakParser.parseShareUrl(url)!!
-        assertEquals("VP7IOyfgYMS2rEYv-U0YAEWko2", ref.shareId)
+        assertEquals("VP924CXFzooeEZNezrk_z1Pho2", ref.shareId)
         assertEquals("300MIUM-1480", ref.code)
         assertEquals("VP8XVzR9CjoQoPpJkrto911bo2", ref.folderId())
-        val folder = MyPikPakParser.parseShareUrl("https://mypikpak.com/s/VP7IOyfgYMS2rEYv-U0YAEWko2/AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6")!!
-        assertNull(folder.code)
-        assertEquals("VP6KMuCRsV8nHIdKmWWo7Rn7o2", folder.folderId())
-        assertNull(MyPikPakParser.parseShareUrl("https://mypikpak.com/s/VP7IOyfgYMS2rEYv-U0YAEWko2")!!.folderId())
+        assertNull(MyPikPakParser.parseShareUrl("https://mypikpak.com/s/VP924CXFzooeEZNezrk_z1Pho2")!!.folderId())
+    }
+
+    @Test fun shareLinkOfTheCurrentShareDecodesToItsRootFolder() {
+        // The link the share was re-published with on 2026-12-19; the segment is the root folder obfuscated with this share's id.
+        val root = MyPikPakParser.parseShareUrl("https://mypikpak.com/s/VP924CXFzooeEZNezrk_z1Pho2/AAH80sVUf9U5DRQUV9yXIkoao2_VP6")!!
+        assertEquals("VP924CXFzooeEZNezrk_z1Pho2", MyPikPakParser.SHARE_ID)
+        assertEquals("VP6KMuCRsV8nHIdKmWWo7Rn7o2", root.folderId())
+    }
+
+    @Test fun urlsStoredFromTheDeadShareStillDecodeToTheSameIds() {
+        // The first share (VP7IOyf...) is gone, but the re-share keeps every file/folder id, and the plugin calls the
+        // proxy with SHARE_ID whatever id the stored URL carries, so bookmarks keep working.
+        val old = MyPikPakParser.parseShareUrl(
+            "https://mypikpak.com/s/VP7IOyfgYMS2rEYv-U0YAEWko2/AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6/AAHfbBOdav6mDLxma_Zw9xj_o2_VP8?code=300MIUM-1480",
+        )!!
+        assertEquals("VP7IOyfgYMS2rEYv-U0YAEWko2", old.shareId)
+        assertEquals("VP8XVzR9CjoQoPpJkrto911bo2", old.folderId())
+        assertEquals("VP6KMuCRsV8nHIdKmWWo7Rn7o2", MyPikPakParser.parseShareUrl("https://mypikpak.com/s/VP7IOyfgYMS2rEYv-U0YAEWko2/AABCCcdx0ZuRsMFlYCiw7Vxfo2_VP6")!!.folderId())
+    }
+
+    @Test fun filterFolderAtTheShareRootIsFoundAndItsCatalogPicked() {
+        // Listing saved 2026-12-19 from the re-shared share: the filter folder is a root folder, not nested in a wrapper.
+        val root = listOf(
+            ProxyBrowseItem(id = "VP9BBGzw6XkMZ5fngEa4HT7Go2", name = "2. Update 12-19【LTX - 195V】", kind = "drive#folder"),
+            ProxyBrowseItem(id = "VP6hPEulWCyqJbicfQFMMQ2vo2", name = "1. TamperMonkey Filter V3.1.1", kind = "drive#folder"),
+            ProxyBrowseItem(id = "VP6KMuChsV8nHIdKmWWo7RyYo2", name = "Miu Shiramine【白峰ミウ - LTX - 89V】", kind = "drive#folder"),
+        )
+        assertEquals(listOf("1. TamperMonkey Filter V3.1.1"), root.filter { it.isFolder && MyPikPakParser.isFilterFolder(it.name) }.map { it.name })
+        val catalog = MyPikPakParser.latestCatalog(MyPikPakParser.parseBrowse(res("browse_filter_folder_v311.json")).items)!!
+        assertEquals("pikpak-catalog-2026-12-19.json", catalog.name)
+        assertEquals("VP9Bqf2GNEyTJRVX-uXcfWAso2", catalog.id)
     }
 
     @Test fun playAnswerBecomesOriginalThenHls() {

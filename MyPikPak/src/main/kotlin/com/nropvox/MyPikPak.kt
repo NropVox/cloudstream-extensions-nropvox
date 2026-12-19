@@ -34,7 +34,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * One public PikPak share (the "JAV LTX 98Tang" share), reached through the user's mypikpak-proxy Worker.
+ * One public PikPak share (the "JAV LTX 98Tang" share, shown as "98Tang PikPak"), reached through the user's mypikpak-proxy Worker.
  * PikPak's own API needs a minted captcha token per call and caps share links at ~57 % of a file, so every call goes
  * to the proxy: `/browse` lists folders, `/play` restores a file into the proxy's PikPak account and returns uncapped
  * signed URLs. Covers, actresses, studios and ratings come from `pikpak-catalog-<date>.json`, which the share keeps
@@ -42,7 +42,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
     override var mainUrl = MyPikPakParser.SHARE_HOST
-    override var name = "MyPikPak"
+    override var name = "98Tang PikPak"
     override var lang = "en"
     override val hasMainPage = true
     override val hasQuickSearch = false

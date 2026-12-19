@@ -28,7 +28,7 @@ class MyPikPakPlugin : Plugin() {
             val activity = ctx as AppCompatActivity
             if (!activity.isFinishing && !activity.isDestroyed) {
                 PluginSettingsSheet(
-                    this, "MyPikPak", settings(pref),
+                    this, "98Tang PikPak", settings(pref),
                     "Stored on this device only. Changes apply to the next request.",
                 ).show(activity.supportFragmentManager, "mypikpak_settings")
             }

@@ -35,9 +35,9 @@ class MyPikPakClient(
     private val proxyUrl: () -> String,
     private val apiKey: () -> String,
     private val tag: String = "MyPikPak",
+    /** The share every call goes to; the main share unless a plugin serves another one. */
+    private val share: String = MyPikPakParser.SHARE_ID,
 ) {
-    private val share = MyPikPakParser.SHARE_ID
-
     /** False when no key is set; the proxy can't be called then. */
     val configured: Boolean get() = apiKey().isNotBlank()
 

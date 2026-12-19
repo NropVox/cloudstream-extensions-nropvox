@@ -21,6 +21,7 @@ data class EpornerVideo(
     val rate: String? = null,
     val url: String? = null,
     val added: String? = null,
+    val length_sec: Int? = null,
     val length_min: String? = null,
     val default_thumb: EpornerThumb? = null,
 )

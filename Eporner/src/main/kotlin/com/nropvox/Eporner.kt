@@ -34,6 +34,7 @@ class Eporner : MainAPI() {
         "all|latest" to "Latest",
         "all|top-weekly" to "Top Weekly",
         "all|most-popular" to "Most Popular",
+        "all|top-monthly" to "Top Monthly",
         "all|top-rated" to "Top Rated",
         "asian|top-weekly" to "Asian",
         "milf|top-weekly" to "MILF",
@@ -67,8 +68,10 @@ class Eporner : MainAPI() {
         val pageUrl = v.url ?: url
         return newMovieLoadResponse(v.title ?: id, pageUrl, TvType.NSFW, pageUrl) {
             posterUrl = v.default_thumb?.src
-            plot = listOfNotNull(v.length_min?.let { "Duration: $it" }, v.views?.let { "Views: $it" }, v.rate?.let { "Rating: $it/5" })
+            plot = listOfNotNull(v.views?.let { "Views: $it" }, v.rate?.let { "Rating: $it/5" })
                 .joinToString(" · ")
+            duration = v.length_sec?.div(60)?.takeIf { it > 0 }
+            year = EpornerParser.year(v.added)
             tags = EpornerParser.tags(v.keywords)
         }
     }

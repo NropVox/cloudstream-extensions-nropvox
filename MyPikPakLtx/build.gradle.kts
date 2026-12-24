@@ -1,6 +1,6 @@
 import java.util.Properties
 
-version = 1
+version = 2
 
 cloudstream {
     authors = listOf("NropVox")

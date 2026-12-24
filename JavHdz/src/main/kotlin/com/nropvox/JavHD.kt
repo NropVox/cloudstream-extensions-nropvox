@@ -32,12 +32,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
 import kotlin.io.encoding.Base64
 
 private const val TRANSLATION_CACHE_KEY = "javhd_translated_titles"
-const val DEFAULT_MAIN_URL = "https://javhdz.to"
+/** One dead host must not hold up the end of link loading. */
+private const val SERVER_TIMEOUT_MS = 20_000L
+const val DEFAULT_MAIN_URL = "https://javhdz.tv"
 const val GOOGLE_TRANSLATE_API_KEY_PREF_KEY = "google_translate_api_key"
 const val BASE_URL_PREF_KEY = "base_url"
 
@@ -185,7 +189,6 @@ class JavHD(
     }
 
     private val getBase64LinkRegex = Regex("""window\.atob\("(.+?)"\)""")
-    private val urlRegex = Regex("""(https?://)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*/?""")
 
     override suspend fun loadLinks(
         data: String,
@@ -202,7 +205,7 @@ class JavHD(
         }
 
         dataObject.data.forEach { (id, serverId) ->
-            tasks.add(suspend suspend@{
+            tasks.add(suspend { withTimeoutOrNull(SERVER_TIMEOUT_MS) suspend@{
                 val res = try {
                     app.post(
                         url = "$mainUrl/ajax",
@@ -237,15 +240,15 @@ class JavHD(
                     return@suspend
                 }
 
-                urlRegex.find(player)?.value?.let {
+                Jsoup.parse(player).selectFirst("iframe[src]")?.attr("src")?.takeIf { it.isNotBlank() }?.let {
                     loadExtractor(
-                        url = it,
-                        referer = mainUrl,
+                        url = fixUrl(it),
+                        referer = "$mainUrl/",
                         subtitleCallback = subtitleCallback,
                         callback = callback
                     )
                 }
-            })
+            } })
         }
 
         runAllAsync(*tasks.toTypedArray())

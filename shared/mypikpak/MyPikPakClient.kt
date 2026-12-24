@@ -17,6 +17,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 import java.net.URLEncoder
 
 const val MYPIKPAK_PREF_FILE = "MyPikPak"
@@ -37,6 +40,8 @@ class MyPikPakClient(
     private val tag: String = "MyPikPak",
     /** The share every call goes to; the main share unless a plugin serves another one. */
     private val share: String = MyPikPakParser.SHARE_ID,
+    /** Where the catalog is kept between app starts; null keeps it in memory only. */
+    private val cacheDir: () -> File? = { null },
 ) {
     /** False when no key is set; the proxy can't be called then. */
     val configured: Boolean get() = apiKey().isNotBlank()
@@ -155,14 +160,47 @@ class MyPikPakClient(
     /**
      * The newest catalog JSON of the share, downloaded through the proxy at most every [CATALOG_TTL_MS]. A cold fetch
      * is several proxy calls including a drive restore, so it runs in the client's own scope: a caller that gives up
-     * (timeout, leaving the page) doesn't cancel it, and the next call finds the finished catalog.
+     * (timeout, leaving the page) doesn't cancel it, and the next call finds the finished catalog. An older catalog, from
+     * memory or from the file saved by an earlier run, is served at once while the new one downloads.
      */
     suspend fun catalog(): PikCatalogIndex {
         val fetch = catalogLock.withLock {
-            catalogIndex?.takeIf { now() - catalogAt < CATALOG_TTL_MS }?.let { return it }
-            catalogFetch?.takeIf { it.isActive } ?: scope.async { fetchCatalog() }.also { catalogFetch = it }
+            if (catalogIndex == null) readSavedCatalog()
+            val known = catalogIndex
+            if (known != null && now() - catalogAt < CATALOG_TTL_MS) return known
+            val running = catalogFetch?.takeIf { it.isActive } ?: scope.async { fetchCatalog() }.also { catalogFetch = it }
+            if (known != null) return known
+            running
         }
         return fetch.await()
+    }
+
+    private fun savedCatalog(): File? = cacheDir()?.let { File(it, "mypikpak-catalog-$share.json") }
+
+    private suspend fun readSavedCatalog() = withContext(Dispatchers.IO) {
+        val file = savedCatalog()?.takeIf { it.isFile && now() - it.lastModified() < SAVED_CATALOG_MAX_AGE_MS } ?: return@withContext
+        try {
+            catalogIndex = PikCatalogIndex(MyPikPakParser.parseCatalog(file.readText()))
+            catalogAt = file.lastModified()
+            Log.i(tag, "catalog read from ${file.name}")
+        } catch (e: Exception) {
+            Log.w(tag, "saved catalog unreadable: ${e.message}")
+            file.delete()
+        }
+    }
+
+    /** Written beside the old file and then renamed, so a half-written catalog is never read. */
+    private fun saveCatalog(json: String) {
+        val file = savedCatalog() ?: return
+        val part = File.createTempFile("mypikpak-catalog", ".part", file.parentFile)
+        try {
+            part.writeText(json)
+            if (!part.renameTo(file)) Log.w(tag, "catalog not saved")
+        } catch (e: IOException) {
+            Log.w(tag, "catalog not saved: ${e.message}")
+        } finally {
+            part.delete()
+        }
     }
 
     /** Starts the catalog download without waiting for it; errors surface on the next [catalog] call. */
@@ -196,7 +234,9 @@ class MyPikPakClient(
                 ?: throw ErrorLoadingException("no pikpak-catalog JSON in ${filterFolder.name}")
             val url = play(file.id, "original").streams.firstOrNull { it.url.startsWith("http") }?.url
                 ?: throw ErrorLoadingException("no link for ${file.name}")
-            val index = PikCatalogIndex(MyPikPakParser.parseCatalog(app.get(url, timeout = 60L).text))
+            val json = app.get(url, timeout = 60L).text
+            val index = PikCatalogIndex(MyPikPakParser.parseCatalog(json))
+            saveCatalog(json)
             Log.i(tag, "catalog ${file.name}: ${index.entries.size} movies, ${index.catalog.folders.size} folders")
             catalogLock.withLock {
                 catalogIndex = index
@@ -206,8 +246,10 @@ class MyPikPakClient(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             // Keep serving a stale catalog rather than an empty home page.
-            return catalogLock.withLock { catalogIndex }?.also { Log.w(tag, "catalog refresh failed, keeping the old one: ${e.message}") }
-                ?: throw e
+            return catalogLock.withLock {
+                // Wait a while before trying again: until then every row and search would repeat the failing calls.
+                catalogIndex?.also { catalogAt = now() - CATALOG_TTL_MS + CATALOG_RETRY_MS }
+            }?.also { Log.w(tag, "catalog refresh failed, keeping the old one: ${e.message}") } ?: throw e
         }
     }
 
@@ -219,5 +261,7 @@ class MyPikPakClient(
         private const val PLAY_ATTEMPTS = 3
         private const val FOLDER_TTL_MS = 10 * 60 * 1000L
         private const val CATALOG_TTL_MS = 6 * 60 * 60 * 1000L
+        private const val CATALOG_RETRY_MS = 10 * 60 * 1000L
+        private const val SAVED_CATALOG_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000L
     }
 }

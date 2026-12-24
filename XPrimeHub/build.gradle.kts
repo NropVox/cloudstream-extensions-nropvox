@@ -1,4 +1,4 @@
-version = 4
+version = 5
 
 cloudstream {
     authors = listOf("NropVox")
@@ -6,7 +6,7 @@ cloudstream {
     description = "Indian OTT web series (ULLU, NeonX, MoodX, Atrangii…) and adult films from XPrimeHub. Streams V-Cloud, HubCloud and V-Drive mirrors; G-Direct and 10Gbps as download-only links."
     status = 1
     tvTypes = listOf("NSFW")
-    iconUrl = "https://www.google.com/s2/favicons?domain=xprimehub.pics&sz=%size%"
+    iconUrl = "https://www.google.com/s2/favicons?domain=xprimehub.rest&sz=%size%"
 }
 
 // The nexdrive host resolvers are shared with Vegamovies.

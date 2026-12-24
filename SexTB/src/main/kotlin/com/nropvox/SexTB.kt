@@ -2,6 +2,7 @@ package com.nropvox
 
 import android.util.Log
 import com.lagradost.cloudstream3.Actor
+import com.lagradost.cloudstream3.ErrorLoadingException
 import com.lagradost.cloudstream3.HomePageList
 import com.lagradost.cloudstream3.HomePageResponse
 import com.lagradost.cloudstream3.LoadResponse
@@ -23,7 +24,10 @@ import com.lagradost.cloudstream3.newMovieSearchResponse
 import com.lagradost.cloudstream3.newSearchResponseList
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.loadExtractor
+import com.lagradost.nicehttp.NiceResponse
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jsoup.nodes.Document
 
 class SexTB : MainAPI() {
@@ -62,11 +66,30 @@ class SexTB : MainAPI() {
         "$mainUrl/genre/cheating-wife" to "Cheating Wife",
     )
 
-    private suspend fun fetch(url: String): Document =
-        app.get(url, headers = commonHeaders, interceptor = cloudflareInterceptor).document
+    /** The site answers 429 for a minute after about 25 requests. */
+    private suspend fun fetch(url: String): NiceResponse {
+        val response = app.get(url, headers = commonHeaders, interceptor = cloudflareInterceptor)
+        if (response.code == 429) throw ErrorLoadingException("SexTB is limiting requests, try again in a minute")
+        return response
+    }
+
+    private val menuLock = Mutex()
+    private var menuLinks: Map<String, String> = emptyMap()
+
+    /** Fifteen rows and a redirect for each would pass the request limit, so the redirects are looked up in the site's menu. */
+    private suspend fun realUrl(url: String): String = menuLock.withLock {
+        if (menuLinks.isEmpty()) menuLinks = SexTBParser.menuLinks(fetch("$mainUrl/new-releases").document, mainUrl)
+        menuLinks[url] ?: url
+    }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val document = fetch(SexTBParser.listUrl(request.data, page))
+        val document = try {
+            fetch(SexTBParser.listUrl(realUrl(request.data), page)).document
+        } catch (e: ErrorLoadingException) {
+            // One failed row would take the whole home page down with it.
+            Log.w(name, "${request.name}: ${e.message}")
+            return newHomePageResponse(listOf(HomePageList(request.name, emptyList())), hasNext = false)
+        }
         val items = SexTBParser.cards(document, mainUrl).map { it.toSearchResponse() }
         return newHomePageResponse(listOf(HomePageList(request.name, items)), hasNext = SexTBParser.hasNext(document))
     }
@@ -74,7 +97,7 @@ class SexTB : MainAPI() {
     override suspend fun search(query: String, page: Int): SearchResponseList {
         if (SexTBParser.searchSlug(query).isEmpty()) return newSearchResponseList(emptyList(), hasNext = false)
         val url = SexTBParser.searchUrl(mainUrl, query, page)
-        val document = fetch(url)
+        val document = fetch(url).document
         val items = SexTBParser.cards(document, mainUrl).map { it.toSearchResponse() }
         if (items.isEmpty()) Log.i("STB_Search", "No results for $url")
         return newSearchResponseList(items, hasNext = SexTBParser.hasNext(document))
@@ -87,7 +110,7 @@ class SexTB : MainAPI() {
         }
 
     override suspend fun load(url: String): LoadResponse? {
-        val res = app.get(url, headers = commonHeaders, interceptor = cloudflareInterceptor)
+        val res = fetch(url)
         val document = res.document
         val detail = SexTBParser.detail(document, mainUrl) ?: return null
 
@@ -157,7 +180,8 @@ class SexTB : MainAPI() {
         }
     }
 
-    // Resolved by the JavExtractors plugin's SexTBPage, which JavStream shares.
+    // Resolved by the JavExtractors plugin's SexTBPage, which JavStream shares. The referer tells it that SexTB itself is
+    // asking, so it may show why the site refuses to play.
     override suspend fun loadLinks(
         data: String,
         isCasting: Boolean,

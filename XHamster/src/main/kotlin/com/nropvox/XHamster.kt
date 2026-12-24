@@ -10,6 +10,8 @@ import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.SearchResponseList
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
+import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
+import com.lagradost.cloudstream3.amap
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.mainPageOf
 import com.lagradost.cloudstream3.newHomePageResponse
@@ -30,7 +32,8 @@ class XHamster : MainAPI() {
     override val supportedTypes = setOf(TvType.NSFW)
 
     override val mainPage = mainPageOf(
-        "$mainUrl/" to "Latest",
+        "$mainUrl/newest" to "Newest",
+        "$mainUrl/" to "Featured",
         "$mainUrl/hd" to "HD",
         "$mainUrl/4k" to "4K",
         "$mainUrl/vr" to "VR",
@@ -64,6 +67,11 @@ class XHamster : MainAPI() {
             posterUrl = detail.poster
             posterHeaders = mapOf("Referer" to "$mainUrl/")
             plot = detail.plot
+            duration = detail.minutes
+            year = detail.year
+            tags = detail.tags
+            recommendations = detail.related.map { it.toSearchResponse() }
+            addActors(detail.actors)
         }
     }
 
@@ -88,10 +96,10 @@ class XHamster : MainAPI() {
         if (master != null) {
             val covered = detail.media.mapNotNull { it.quality }.toSet()
             val playlist = app.get(master, referer = data).text
-            XHamsterParser.hlsHeights(playlist).filter { it !in covered }.forEach { height ->
+            XHamsterParser.hlsHeights(playlist).filter { it !in covered }.amap { height ->
                 val h264 = XHamsterParser.h264Variant(master, height)
-                val url = if (app.get(h264, referer = data).isSuccessful) h264
-                else XHamsterParser.av1Variant(master, height)
+                height to if (app.get(h264, referer = data).isSuccessful) h264 else XHamsterParser.av1Variant(master, height)
+            }.forEach { (height, url) ->
                 callback(newExtractorLink(name, "$name ${height}p HLS", url, ExtractorLinkType.M3U8) {
                     quality = height
                     referer = data

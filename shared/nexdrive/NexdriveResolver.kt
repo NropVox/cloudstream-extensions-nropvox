@@ -27,12 +27,10 @@ fun interface NexdriveSink {
 
 /** Resolves G-Direct, V-Cloud, HubCloud, V-Drive and Pixeldrain links to files. Keep one per provider: it holds the V-Cloud clearance. */
 class NexdriveResolver(private val tag: String) {
-    // vcloud.beer answers plain clients with a Cloudflare challenge; the other hops need nothing.
+    // V-Cloud and V-Drive answer plain clients with a Cloudflare challenge; the other hops need nothing.
     private val cloudflare by lazy { CloudflareKiller() }
-    // One WebView must solve the challenge and cache its cookie; parallel solvers for the same host stall each other.
-    @Volatile private var vcloudWarmUntil = 0L
-    private val vcloudSlots = Semaphore(2)
-    private val vcloudLock = Mutex()
+    private val vcloudGate by lazy { ChallengeGate(cloudflare) }
+    private val vdriveGate by lazy { ChallengeGate(cloudflare) }
 
     suspend fun resolve(url: String, sink: NexdriveSink) {
         when (NexdriveParser.host(url)) {
@@ -55,29 +53,13 @@ class NexdriveResolver(private val tag: String) {
         NexdriveParser.directUrl(app.get(embedUrl, timeout = 30L).text)
 
     private suspend fun vcloud(url: String, sink: NexdriveSink) {
-        val landing = vcloudGet(url).text
+        val landing = vcloudGate.get(url).text
         val next = NexdriveParser.vcloudNext(landing) { base64Decode(it) }
         Log.d(tag, "V-Cloud landing ${landing.length} chars, token url ${if (next != null) "found" else "missing"}")
         if (next == null) return
-        val mirrors = NexdriveParser.mirrors(vcloudGet(next).document)
+        val mirrors = NexdriveParser.mirrors(vcloudGate.get(next).document)
         Log.d(tag, "V-Cloud servers: ${mirrors.joinToString { it.first }}")
         cloudMirrors("V-Cloud", mirrors, sink)
-    }
-
-    /**
-     * The first V-Cloud request of a while solves the challenge alone; the rest wait for it, then share its cached
-     * cookie two at a time. Cloudflare clearance outlives [VCLOUD_WARM_MS], after which one request solves again.
-     */
-    private suspend fun vcloudGet(url: String): NiceResponse {
-        if (System.currentTimeMillis() >= vcloudWarmUntil) vcloudLock.withLock {
-            if (System.currentTimeMillis() >= vcloudWarmUntil) {
-                return app.get(url, interceptor = cloudflare, timeout = 60L)
-                    .also { if (it.code in 200..299) vcloudWarmUntil = System.currentTimeMillis() + VCLOUD_WARM_MS }
-            }
-        }
-        // CloudflareKiller blocks its OkHttp slot while it sends the cookie request to the same host, and OkHttp
-        // allows 5 calls per host: 5 parallel V-Cloud requests deadlock, so at most 2 (+2 inner) run at once.
-        return vcloudSlots.withPermit { app.get(url, interceptor = cloudflare, timeout = 60L) }
     }
 
     // HubCloud is the same server list as V-Cloud without the Cloudflare challenge.
@@ -113,17 +95,23 @@ class NexdriveResolver(private val tag: String) {
      */
     private suspend fun vdrive(url: String, sink: NexdriveSink) {
         val id = NexdriveParser.vdriveId(url) ?: return
-        val origin = URI(url).let { "${it.scheme}://${it.host}" }
-        // The share domain 301s to the current one; later calls need that origin as Referer.
-        val response = app.get("$origin/api/file/$id", headers = JSON, timeout = 30L)
-        val base = URI(response.url).let { "${it.scheme}://${it.host}" }
-        val ready = response.parsedSafe<VdFile>()?.providers.orEmpty().filter { it.status == "ready" }.mapNotNull { it.provider }
+        val base = currentOrigin(url)
+        val response = vdriveGate.get("$base/api/file/$id", headers = JSON)
+        val file = response.parsedSafe<VdFile>() ?: return
+        // V-Drive's own copy is the original file and seeks, so the slower Google route is only for files without one.
+        val hosted = "watch" in file.media.orEmpty() &&
+            safely(tag, "V-Drive stream") { hostedStream(base, id) }?.also {
+                sink.add("V-Drive", it, streamable = true, quality = null)
+            } != null
+        val ready = file.providers.orEmpty().filter { it.status == "ready" }.mapNotNull { it.provider }
+            .filterNot { hosted && it == "skydrop" }
         ready.amap { provider ->
             safely(tag, "V-Drive $provider") {
                 when (provider) {
                     "skydrop" -> vegadrop(base, id, sink)
                     "pixeldrain" -> {
-                        val target = noFollow("$base/__vega_bridge/link/$id?provider=pixeldrain").headers["location"] ?: return@safely
+                        val target = vdriveGate.get("$base/__vega_bridge/link/$id?provider=pixeldrain", follow = false)
+                            .also { it.okhttpResponse.close() }.headers["location"] ?: return@safely
                         pixeldrain(target)?.let { sink.add("V-Drive Pixeldrain", it, streamable = true, quality = null) }
                     }
                 }
@@ -132,14 +120,40 @@ class NexdriveResolver(private val tag: String) {
     }
 
     /**
+     * The share domain 301s to the current one, often in several steps (`one.vegadrive.app`, `one.vegadrive.me`,
+     * `two.vegadrive.me`). The challenge has to be solved on the last one, because its cookie belongs to one host.
+     */
+    private suspend fun currentOrigin(url: String): String {
+        var current = URI(url)
+        for (hop in 0 until 5) {
+            current = current.resolve(noFollow(current.toString()).headers["location"] ?: break)
+        }
+        return "${current.scheme}://${current.host}"
+    }
+
+    /** What the watch page's `<video>` plays: a link on V-Drive that redirects to the signed file. */
+    private suspend fun hostedStream(base: String, id: String): String? {
+        val start = "$base/media-start/watch/$id"
+        val response = vdriveGate.get(start, referer = "$base/media/watch/$id", follow = false).also { it.okhttpResponse.close() }
+        return response.headers["location"]?.let { URI(start).resolve(it).toString() }
+    }
+
+    /**
      * Vegadrop hands out a Google Photos URL (`lh3.googleusercontent.com/pw/…=dv`). `=dv` is the original file
      * without range support; the `=m37`/`=m22`/`=m18` transcodes (1080p/720p/360p MP4, first audio track only) seek.
      */
     private suspend fun vegadrop(base: String, id: String, sink: NexdriveSink) {
         var original: String? = null
-        // The first call starts preparation and answers 202 `ready:false`; the page polls for up to 90 s.
+        // The download page's own call starts the preparation, for its session; until it is done the link answers 202
+        // `ready:false`. The page polls for up to 90 s.
+        val session = HashMap<String, String>()
+        val page = vdriveGate.get("$base/d/$id/skydrop", referer = "$base/s/$id").also { session += it.cookies }
+        NexdriveParser.vdrivePrepareUrl(page.text)?.let {
+            vdriveGate.get(it, referer = "$base/d/$id/skydrop", headers = JSON, cookies = session).also { r -> session += r.cookies }
+        }
         for (attempt in 0 until 8) {
-            val link = app.get("$base/download-link/$id/skydrop", referer = "$base/", headers = JSON, timeout = 30L).parsedSafe<VdLink>()
+            val link = vdriveGate.get("$base/download-link/$id/skydrop", referer = "$base/", headers = JSON, cookies = session)
+                .also { session += it.cookies }.parsedSafe<VdLink>()
             original = link?.url
             if (original != null) break
             delay((link?.retryAfterMs ?: 2500L).coerceIn(1500L, 5000L))
@@ -174,7 +188,38 @@ class NexdriveResolver(private val tag: String) {
     private companion object {
         val JSON = mapOf("Accept" to "application/json")
         val VEGADROP_TRANSCODES = listOf("m37" to 1080, "m22" to 720, "m18" to 360)
-        const val VCLOUD_WARM_MS = 10 * 60 * 1000L
+    }
+}
+
+/**
+ * Requests to one host behind a Cloudflare challenge. The first request of a while solves it alone, because parallel
+ * solvers for the same host stall each other; the rest wait for it, then share its cached cookie two at a time.
+ * The clearance outlives [WARM_MS], after which one request solves again.
+ */
+private class ChallengeGate(private val cloudflare: CloudflareKiller) {
+    @Volatile private var warmUntil = 0L
+    private val slots = Semaphore(2)
+    private val lock = Mutex()
+
+    suspend fun get(
+        url: String, referer: String? = null, headers: Map<String, String> = emptyMap(),
+        cookies: Map<String, String> = emptyMap(), follow: Boolean = true,
+    ): NiceResponse {
+        suspend fun send() = app.get(
+            url, headers = headers, referer = referer, cookies = cookies, allowRedirects = follow, interceptor = cloudflare, timeout = 60L,
+        )
+        if (System.currentTimeMillis() >= warmUntil) lock.withLock {
+            if (System.currentTimeMillis() >= warmUntil) {
+                return send().also { if (it.code in 200..399) warmUntil = System.currentTimeMillis() + WARM_MS }
+            }
+        }
+        // CloudflareKiller blocks its OkHttp slot while it sends the cookie request to the same host, and OkHttp
+        // allows 5 calls per host: 5 parallel requests deadlock, so at most 2 (+2 inner) run at once.
+        return slots.withPermit { send() }
+    }
+
+    private companion object {
+        const val WARM_MS = 10 * 60 * 1000L
     }
 }
 

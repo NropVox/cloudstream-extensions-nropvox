@@ -1,4 +1,4 @@
-version = 2
+version = 3
 
 cloudstream {
     authors = listOf("NropVox")
@@ -23,3 +23,6 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEa
 dependencies {
     testImplementation("junit:junit:4.13.2")
 }
+
+// The in-page player reader is shared with JavStream.
+android.sourceSets.getByName("main").kotlin.directories.add("../shared/ltxjavsource")

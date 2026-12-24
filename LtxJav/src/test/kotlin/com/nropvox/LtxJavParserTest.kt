@@ -131,4 +131,11 @@ class LtxJavParserTest {
         assertNull(LtxJavParser.streamUrl("<html>no player</html>"))
         assertNull(LtxJavParser.streamUrl("""file: "not-a-url""""))
     }
+
+    @Test fun playlistTextIsReadFromTheScriptResult() {
+        val result = "\"#EXTM3U\\n#EXTINF:6.0,\\nhttps://media8.ltxjav.com/videos/dass-490/segment_000.ts?v=1-a\\n#EXT-X-ENDLIST\""
+        org.junit.Assert.assertTrue(LtxJavPlayer.playlistOf(result)!!.lines()[2].startsWith("https://media8.ltxjav.com/"))
+        org.junit.Assert.assertNull(LtxJavPlayer.playlistOf("\"\""))
+        org.junit.Assert.assertNull(LtxJavPlayer.playlistOf("null"))
+    }
 }

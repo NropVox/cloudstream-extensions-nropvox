@@ -16,6 +16,7 @@ object NexdriveParser {
     private val reurl = Regex("""var reurl = "([^"]+)"""")
     private val doubleBase64 = Regex("""atob\(atob\('([^']+)'\)\)""")
     private val hubcloudUrl = Regex("""var url = '([^']+)'""")
+    private val vdrivePrepare = Regex("""prepareUrl\s*=\s*"([^"]+)"""")
     private val vdriveShare = Regex("""/s/([A-Za-z0-9]+)""")
     private val pixeldrainFile = Regex("""/(?:u|api/file)/([A-Za-z0-9]+)""")
     private val whitespace = Regex("""\s+""")
@@ -54,6 +55,10 @@ object NexdriveParser {
     /** V-Drive share id of `https://one.vegadrive.app/s/<id>`. */
     fun vdriveId(url: String): String? = vdriveShare.find(url)?.groupValues?.get(1)
 
+    /** V-Drive `/d/<id>/skydrop` page: `const prepareUrl = "https:\/\/…\/__vega_bridge\/prepare\/<token>?provider=skydrop"`. */
+    fun vdrivePrepareUrl(page: String): String? =
+        vdrivePrepare.find(page)?.groupValues?.get(1)?.replace("\\/", "/")?.takeIf { it.startsWith("https://") }
+
     /** Pixeldrain file id of `/u/<id>` or `/api/file/<id>`. */
     fun pixeldrainId(url: String): String? = pixeldrainFile.find(url)?.groupValues?.get(1)
 
@@ -68,7 +73,11 @@ object NexdriveParser {
 
 /** V-Drive `GET /api/file/<id>`: which mirror providers hold the file (`ready`, `pending`, `failed`). */
 @JsonIgnoreProperties(ignoreUnknown = true)
-data class VdFile(val providers: List<VdProvider>? = null)
+data class VdFile(
+    val providers: List<VdProvider>? = null,
+    /** `download` and `watch` once V-Drive has its own copy of the file. */
+    @JsonProperty("media_ready") val media: List<String>? = null,
+)
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class VdProvider(val provider: String? = null, val status: String? = null)

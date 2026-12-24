@@ -73,7 +73,7 @@ class Javtiful : MainAPI() {
         }
         return newHomePageResponse(
             HomePageList(request.name, home, isHorizontalImages = true),
-            hasNext = res.hasNextPage(page)
+            hasNext = JavtifulParser.hasNextPage(res, page)
         )
     }
 
@@ -83,14 +83,8 @@ class Javtiful : MainAPI() {
         val results = res.select("article.video-card:not(.video-card--partner)").mapNotNull {
             it.mainPageResults()
         }
-        return newSearchResponseList(results, res.hasNextPage(page))
+        return newSearchResponseList(results, JavtifulParser.hasNextPage(res, page))
     }
-
-    private fun Element.hasNextPage(page: Int): Boolean =
-        select("nav.pagination a.pagination__link:not(.is-disabled)").any {
-            Regex("[?&]page=(\\d+)").find(it.attr("href"))
-                ?.groupValues?.get(1)?.toIntOrNull()?.let { next -> next > page } == true
-        }
 
     private fun Element.mainPageResults(): SearchResponse? {
         val link = this.selectFirst("a.video-card__title") ?: return null
@@ -130,12 +124,11 @@ class Javtiful : MainAPI() {
         val year = dateText?.split("-")?.firstOrNull()?.toIntOrNull()
         return newMovieLoadResponse(title, url, TvType.NSFW, url) {
             this.posterUrl = fixUrlNull(poster)
-            this.plot =
-                res.selectFirst("meta[property=\"og:description\"]")?.attr("content")?.trim()
+            val description = res.selectFirst("meta[property=\"og:description\"]")?.attr("content")?.trim()
+            this.plot = description
+            this.duration = JavtifulParser.minutes(description)
             this.year = year
-            this.tags =
-                res.select("div.watch-detail:contains(Categories) a, div.watch-detail:contains(Tags) a")
-                    .map { it.text().trim() }
+            this.tags = JavtifulParser.tags(res)
             this.recommendations = recommendations
             addActors(actorsList)
         }

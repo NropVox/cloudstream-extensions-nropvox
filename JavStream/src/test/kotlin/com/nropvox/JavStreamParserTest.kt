@@ -103,13 +103,21 @@ class JavStreamParserTest {
         assertEquals(
             "$base/watch/fns-269.html",
             JavStreamParser.findPage(
-                page("javfc2-search-fns-269.html", base), ".movie-container > div", ".movie-title a", "fns-269", base
+                page("javfc2-search-fns-269.html", base), JavStreamParser.JAVFC2_CARDS, JavStreamParser.JAVFC2_LINK, "fns-269", base
             )
         )
     }
 
+    @Test fun javfc2StreamIsFoundInAnyScriptWithSources() {
+        val moved = Jsoup.parse(
+            """<script>var a = {src: "https://ads.example/x.js"}</script>
+            <div class="modern-player-shell"><script>player.setup({ sources: [{ src : "https:\/\/stream.javfc2vid.top\/a\/b" }] })</script></div>"""
+        )
+        assertEquals("https://stream.javfc2vid.top/a/b", JavStreamParser.javFc2Stream(moved))
+    }
+
     @Test fun javhdChecksTheCodeOnTheDetailPage() {
-        val base = "https://javhdz.life"
+        val base = "https://javhdz.tv"
         assertEquals(
             "$base/cap-nhu-hoa-cang-hong-cua-em-idol-sato-meru-4016.html",
             JavStreamParser.javhdResults(page("javhd-search-sone-302.html", base), base).first()

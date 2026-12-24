@@ -48,9 +48,8 @@ class JavStream : MainAPI() {
         "Cookie" to "over18=1; locale=en"
     )
 
-    // Uncensored, FC2 and anime lists need a JavDB login; FC2 and uncensored titles are still found by search.
+    // "Censored" is left out: it lists the same titles as "Latest". Uncensored, FC2 and anime lists need a JavDB login; FC2 and uncensored titles are still found by search.
     override val mainPage = mainPageOf(
-        "${mainUrl}/censored" to "Censored",
         "${mainUrl}/" to "Latest",
         "${mainUrl}/rankings/movies?p=daily&t=censored" to "Top Today",
         "${mainUrl}/rankings/movies?p=weekly&t=censored" to "Top This Week",

@@ -103,12 +103,13 @@ class LtxJav : MainAPI() {
                     }
                 }
             }
-            val html = app.get(LtxJavParser.embedUrl(mainUrl, slug), referer = data).text
+            val embed = LtxJavParser.embedUrl(mainUrl, slug)
+            val stream = LtxJavParser.streamUrl(app.get(embed, referer = data).text) ?: LtxJavPlayer.playlistUrl(data)
             subtitles?.await()
-            LtxJavParser.streamUrl(html)
+            stream
         }
         if (stream == null) {
-            Log.w(name, "$slug: no file: in the embed page")
+            Log.w(name, "$slug: no playlist from the embed page")
             return false
         }
         // Harmless for the signed host, required for media8 (403 without it), for the playlist and every segment.

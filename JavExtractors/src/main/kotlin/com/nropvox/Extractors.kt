@@ -125,10 +125,9 @@ open class DoodStream : ExtractorApi() {
         ).text
 
         val md5Regex = Regex("/pass_md5/([^/]*)/([^/']*)")
-        val md5Match = md5Regex.find(response)
-        val md5Path = md5Match?.value.toString()
-        val expiry = md5Match?.groupValues?.getOrNull(1) ?: ""
-        val token = md5Match?.groupValues?.getOrNull(2) ?: ""
+        val md5Match = md5Regex.find(response) ?: return
+        val md5Path = md5Match.value
+        val (expiry, token) = md5Match.destructured
         val md5Url = mainUrl + md5Path
 
         val md5Response = app.get(
@@ -232,6 +231,11 @@ class Dhtpre : VidHidePro() {
     override var mainUrl = "https://dhtpre.com"
 }
 
+class Morencius : VidHidePro() {
+    override var name = "EarnVids"
+    override var mainUrl = "https://morencius.com"
+}
+
 class Peytonepre : VidHidePro() {
     override var name = "EarnVids"
     override var mainUrl = "https://peytonepre.com"
@@ -268,7 +272,12 @@ class Dintezuvio : VidHidePro() {
     override var mainUrl = "https://dintezuvio.com"
 }
 
-class Hanerix : ExtractorApi() {
+/** JavGG's HGLink player. */
+class StreamHgJav : Hanerix() {
+    override val mainUrl = "https://streamhgjav.xyz"
+}
+
+open class Hanerix : ExtractorApi() {
     override val name = "HGLink"
     override val mainUrl = "https://hanerix.com"
     override val requiresReferer = false
@@ -450,10 +459,16 @@ open class F4Stream : ExtractorApi() {
             headers = mapOf("Accept" to "application/json")
         ).parsedSafe<PlayResponse>() ?: return
         val streamPath = response.url?.takeIf { it.isNotBlank() } ?: return
-        val streamUrl = URI(page.url).resolve(streamPath).toString()
+        val signedUrl = URI(page.url).resolve(streamPath).toString()
+        // The signed link redirects to a CDN that needs Origin on the playlist and its segments. The player's
+        // network stack drops Origin on a cross-origin redirect, so hand it the CDN URL itself.
+        val origin = URI(page.url).let { "${it.scheme}://${it.rawAuthority}" }
+        val redirect = app.get(signedUrl, referer = page.url, headers = mapOf("Origin" to origin), allowRedirects = false)
+        val streamUrl = JavtifulPlaybackParser.redirectTarget(signedUrl, redirect.headers["location"]) ?: signedUrl
         val streamType = if (response.type == "hls") ExtractorLinkType.M3U8 else INFER_TYPE
         callback(newExtractorLink(name, name, streamUrl, streamType) {
             this.referer = page.url
+            this.headers = mapOf("Origin" to origin)
             this.quality = Qualities.Unknown.value
         })
     }
@@ -466,6 +481,11 @@ open class F4Stream : ExtractorApi() {
 
 class F4Scdn : F4Stream() {
     override val mainUrl = "https://f4scdn.com"
+}
+
+/** JavGG's F4 player. */
+class F4Jav : F4Stream() {
+    override val mainUrl = "https://f4jav.xyz"
 }
 
 open class Turtleviplay : ExtractorApi() {
@@ -598,7 +618,9 @@ class Fc2Stream : ExtractorApi() {
         val page = app.get(url, referer = referer)
         val streamUrl = m3u8OrMasterRegex.findAll(getAndUnpack(page.text))
             .map { URI(page.url).resolve(it.groupValues[1]).toString() }
-            .firstOrNull { it.contains("/stream/") && it.substringBefore('?').endsWith(".m3u8") } ?: return
+            .filter { it.substringBefore('?').endsWith(".m3u8") }
+            // Newer pages only have the signed hls2 master; where /stream/ exists too, its segments are often image files.
+            .minByOrNull { if ("/stream/" in it) 1 else 0 } ?: return
         callback(newExtractorLink(name, name, streamUrl, ExtractorLinkType.M3U8) {
             this.referer = "$mainUrl/"
             this.quality = Qualities.Unknown.value
@@ -607,12 +629,22 @@ class Fc2Stream : ExtractorApi() {
 }
 
 /** SupJav's VAS server: a Vidara player. Without device/codecs hints the API answers with the h265 rendition. */
+/** JavGG's Vidara player. */
+class Abjav : Vidara() {
+    override val mainUrl = "https://abjav.xyz"
+}
+
 class Vvaassjjav : Vidara() {
     override val mainUrl = "https://vvaassjjav.xyz"
 }
 
+/** JavGG's EarnVids player. Newer uploads redirect to a player that only runs in a browser; those give no link. */
+class EarnVidJavgg : Evsishere() {
+    override val mainUrl = "https://earnvidjavgg.xyz"
+}
+
 /** SupJav's EVS server (EarnVids). Its signed hls2 master plays; the hls3 master.txt host blocks. */
-class Evsishere : ExtractorApi() {
+open class Evsishere : ExtractorApi() {
     override val name = "EarnVids"
     override val mainUrl = "https://evsishere.xyz"
     override val requiresReferer = false
@@ -627,7 +659,7 @@ class Evsishere : ExtractorApi() {
             source = name,
             text = app.get(url, referer = referer).text,
             referer = "$mainUrl/",
-            keep = { it.substringBefore('?').endsWith(".m3u8") },
+            keep = { it.substringBefore('?').endsWith(".m3u8") && "/stream/" !in it },
             callback = callback,
         )
     }
@@ -670,7 +702,8 @@ class AsnWish : ExtractorApi() {
             source = name,
             text = app.get(url, referer = referer).text,
             referer = mainUrl,
-            keep = { !it.contains("?") },
+            // hls2 is the playable one; the relative /stream/ playlist has image files for segments.
+            keep = { "/stream/" !in it },
             callback = callback,
         )
     }

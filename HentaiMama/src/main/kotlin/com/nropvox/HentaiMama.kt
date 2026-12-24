@@ -13,6 +13,7 @@ import com.lagradost.cloudstream3.SearchResponseList
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.USER_AGENT
+import com.lagradost.cloudstream3.amap
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.mainPageOf
 import com.lagradost.cloudstream3.newEpisode
@@ -28,12 +29,12 @@ import com.lagradost.cloudstream3.utils.M3u8Helper.Companion.generateM3u8
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.getQualityFromName
 import com.lagradost.cloudstream3.utils.newExtractorLink
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
 import java.net.URLEncoder
 
 /**
@@ -164,13 +165,18 @@ class HentaiMama : MainAPI() {
         val embedUrl = Jsoup.parse(iframe).selectFirst("iframe")?.attr("src")?.ifBlank { null } ?: return false
 
         val embed = app.get(embedUrl, headers = browserHeaders).text
-        val sources = SOURCES.find(embed)?.groupValues?.get(1)?.let { tryParseJson<List<JwSource>>(it) }
-            ?: return false
+        val sources = HentaiMamaParser.sourcesJson(embed)?.let { tryParseJson<List<JwSource>>(it) }.orEmpty()
+            .filter { !it.file.isNullOrBlank() }
 
         var emitted = false
-        for (source in sources) {
-            val file = source.file?.ifBlank { null } ?: continue
-            if (source.type == "hls" || ".m3u8" in file) {
+        // Some episodes list an MP4 the server no longer has. Being the best quality, it would be picked first and fail.
+        for ((source, live) in sources.amap { it to (it.isHls || exists(it.file!!)) }) {
+            val file = source.file!!
+            if (!live) {
+                Log.w(name, "Mirror $label: ${source.label ?: "file"} is gone, skipping")
+                continue
+            }
+            if (source.isHls) {
                 generateM3u8(source = "$name $label HLS", streamUrl = file, referer = mainUrl).forEach(callback)
             } else {
                 callback(newExtractorLink(name, "$name $label", file, ExtractorLinkType.VIDEO) {
@@ -183,6 +189,15 @@ class HentaiMama : MainAPI() {
         return emitted
     }
 
+    /** False only when the server says the file is missing; a slow or failed check still offers the link. */
+    private suspend fun exists(url: String): Boolean = try {
+        app.head(url, headers = browserHeaders, referer = mainUrl, timeout = 8L).code !in GONE
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        true
+    }
+
     /** `path` may carry a query (`?filter=`); the page segment goes before it. */
     private fun pageUrl(path: String, page: Int): String {
         val base = path.substringBefore('?')
@@ -191,19 +206,8 @@ class HentaiMama : MainAPI() {
         return if (query.isEmpty()) paged else "$paged?$query"
     }
 
-    /** `article.item` (poster grids, episode feed) and `article.series-card` (genre/search pages). */
-    private fun Document.toSearchResponses(): List<SearchResponse> =
-        select("article.series-card, article.item").mapNotNull { it.toSearchResponse() }
-
-    private fun Element.toSearchResponse(): SearchResponse? {
-        val link = selectFirst("h3 a[href]") ?: selectFirst("a.dt-ep-cover[href]") ?: return null
-        val href = link.absUrl("href").ifBlank { return null }
-        // Episode cards name the series in `.season_m .b`; the h3 holds the episode title.
-        val title = selectFirst("div.season_m span.b")?.text()?.trim()?.ifBlank { null }
-            ?: link.text().trim().ifBlank { return null }
-        return newMovieSearchResponse(title, href, TvType.NSFW) {
-            posterUrl = selectFirst("img")?.absUrl("src")?.ifBlank { null }
-        }
+    private fun Document.toSearchResponses(): List<SearchResponse> = HentaiMamaParser.cards(this).map { card ->
+        newMovieSearchResponse(card.title, card.url, TvType.NSFW) { posterUrl = card.poster }
     }
 
     private fun Document.hasNextPage(): Boolean {
@@ -217,12 +221,14 @@ class HentaiMama : MainAPI() {
         @JsonProperty("file") val file: String? = null,
         @JsonProperty("label") val label: String? = null,
         @JsonProperty("type") val type: String? = null,
-    )
+    ) {
+        val isHls: Boolean get() = type == "hls" || ".m3u8" in file.orEmpty()
+    }
 
     companion object {
         private val YEAR = Regex("""\d{4}""")
         private val DIGITS = Regex("""\d+""")
         private val POST_ID = Regex("""\ba:\s*'(\d+)'""")
-        private val SOURCES = Regex("""sources:\s*(\[\{.*?\}\])""", RegexOption.DOT_MATCHES_ALL)
+        private val GONE = setOf(404, 410)
     }
 }

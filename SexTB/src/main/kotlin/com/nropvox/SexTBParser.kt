@@ -17,6 +17,7 @@ internal object SexTBParser {
     private val digitsRegex = Regex("""\d+""")
     private val dashRuns = Regex("""-{2,}""")
     private val blankRuns = Regex("""\s+""")
+    private val menuLinkRegex = Regex("""^/((?:genre|studio)/[a-z0-9-]+)-[a-z0-9]{8}$""")
 
     /**
      * The site only finds `yua-mikami`; `yua mikami` (and `yua+mikami`) answer "No Video were found" and then show
@@ -35,6 +36,16 @@ internal object SexTBParser {
         val query = data.substringAfter("?", "")
         return "$path/pg-$page" + if (query.isNotEmpty()) "?$query" else ""
     }
+
+    /**
+     * `/genre/ltx-encode` redirects to `/genre/ltx-encode-s69gd8nr`; the menu of every page has the real links, so
+     * reading them there saves one request per list. Keys and values are full URLs.
+     */
+    fun menuLinks(root: Element, base: String): Map<String, String> =
+        root.select("a[href]").mapNotNull { a ->
+            val path = a.attr("href").removePrefix(base)
+            menuLinkRegex.find(path)?.let { "$base/${it.groupValues[1]}" to base + path }
+        }.toMap()
 
     /** The list is empty when the first section holds the "No Video were found" notice. */
     fun isEmptyResult(root: Element): Boolean = root.selectFirst("h3.msg-result") != null

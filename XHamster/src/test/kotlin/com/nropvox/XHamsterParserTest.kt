@@ -28,6 +28,31 @@ class XHamsterParserTest {
         assertFalse(XHamsterParser.hasNextPage(doc, 2, base))
     }
 
+    /** Trimmed `window.initials` from /hd/2, /search and a video page, 2026-12-24. */
+    @Test
+    fun listsAndPagingComeFromPageData() {
+        fun page(json: String) = Jsoup.parse("""<div class="video-thumb"></div><script id="initials-script">window.initials={$json};</script>""")
+        val thumb = """{"id":1,"title":"Milky","pageURL":"https://xhamster.com/videos/milky-xhzJHOA","thumbURL":"https://ic-vt-nss.xhcdn.com/a/x"}"""
+        val hd = page(""""layoutPage":{"paginationProps":{"currentPageNumber":2,"lastPageNumber":3},"trendingVideoListProps":{"videoThumbProps":[$thumb,{"id":2}]}}""")
+        assertEquals(listOf("Milky"), XHamsterParser.cards(hd, base).map { it.title })
+        assertTrue(XHamsterParser.hasNextPage(hd, 2, base))
+        assertFalse(XHamsterParser.hasNextPage(hd, 3, base))
+        val search = page(""""pagination":{"active":2,"next":3,"maxPages":17284},"searchResult":{"videoThumbProps":[$thumb]}""")
+        assertEquals("https://xhamster.com/videos/milky-xhzJHOA", XHamsterParser.cards(search, base).single().url)
+        assertTrue(XHamsterParser.hasNextPage(search, 2, base))
+    }
+
+    @Test
+    fun detailReadsMetadataFromPageData() {
+        val doc = Jsoup.parse("""<meta property="og:title" content="Sample"><script id="initials-script">window.initials={"videoModel":{"duration":515,"created":1772413715},
+            "videoTagsComponent":{"tags":[{"name":"Amanda Torres","isPornstar":true},{"name":"Amateur","isCategory":true},{"name":"XX Cel","isChannel":true}]}};</script>""")
+        val detail = XHamsterParser.detail(doc)!!
+        assertEquals(9, detail.minutes)
+        assertEquals(2026, detail.year)
+        assertEquals(listOf("Amateur"), detail.tags)
+        assertEquals(listOf("Amanda Torres"), detail.actors)
+    }
+
     @Test
     fun detailExtractsMetadataAndDirectMedia() {
         val doc = Jsoup.parse("""

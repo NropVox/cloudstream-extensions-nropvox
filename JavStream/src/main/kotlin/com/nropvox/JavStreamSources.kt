@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import java.io.File
 import java.net.URLEncoder
 import java.util.Collections
 
@@ -35,11 +36,12 @@ internal object JavStreamSources {
     private const val SUPJAV = "https://supjav.com"
     private const val SUPJAV_PLAYER = "https://lk1.supremejav.com"
     private const val JAVFC2 = "https://javfc2.xyz"
-    private const val JAVHD = "https://javhdz.life"
+    private const val JAVHD = "https://javhdz.tv"
     private const val LTXJAV = "https://ltxjav.com"
 
     private val cloudflareInterceptor by lazy { CloudflareKiller() }
     private val supjav by lazy { CloudflareGate(CloudflareKiller()) }
+    private val javfc2 by lazy { CloudflareGate(CloudflareKiller()) }
 
     private const val PIKPAK_WAIT_S = 10
 
@@ -53,6 +55,8 @@ internal object JavStreamSources {
      */
     private val pikPrefs = java.util.concurrent.atomic.AtomicReference<SharedPreferences?>()
 
+    @Volatile private var pikCacheDir: File? = null
+
     private val pikpak by lazy {
         MyPikPakClient(
             proxyUrl = {
@@ -60,10 +64,15 @@ internal object JavStreamSources {
             },
             apiKey = { pikPrefs.get()?.getString(MYPIKPAK_KEY_PREF, null)?.trim().orEmpty() },
             tag = "JavStream MyPikPak",
+            cacheDir = { pikCacheDir },
         )
     }
 
-    fun useMyPikPakPreferences(prefs: SharedPreferences) = pikPrefs.set(prefs)
+    /** [cacheDir] is the app's, so the MyPikPak plugin and this one share one saved catalog. */
+    fun useMyPikPakPreferences(prefs: SharedPreferences, cacheDir: File) {
+        pikPrefs.set(prefs)
+        pikCacheDir = cacheDir
+    }
 
     /** Starts the share's catalog download, so the first play doesn't wait for it. */
     fun warmMyPikPak() = pikpak.warmCatalog()
@@ -75,7 +84,7 @@ internal object JavStreamSources {
             app.get("$SEXTB/search/${encode(code)}", interceptor = cloudflareInterceptor).document,
             "div.tray-item", "a", code, SEXTB
         ) ?: return
-        loadExtractor(page, "$SEXTB/", subtitleCallback, callback)
+        loadExtractor(page, subtitleCallback, callback)
     }
 
     /** The share's catalog says whether it holds the code, so a miss costs no `/play` (each one is a drive restore). */
@@ -104,7 +113,8 @@ internal object JavStreamSources {
             "a.vid-card[href^=/video/]", "a.vid-card", code, LTXJAV
         ) ?: return
         val slug = JavStreamParser.ltxjavSlug(page) ?: return
-        val stream = JavStreamParser.ltxjavStream(app.get("$LTXJAV/embed/$slug", referer = page).text) ?: return
+        val stream = JavStreamParser.ltxjavStream(app.get("$LTXJAV/embed/$slug", referer = page).text)
+            ?: LtxJavPlayer.playlistUrl(page) ?: return
         // media8 answers 403 to the playlist and every segment without this exact Referer.
         callback(newExtractorLink("LtxJav", "LtxJav HLS", stream, ExtractorLinkType.M3U8) {
             referer = "$LTXJAV/"
@@ -165,18 +175,21 @@ internal object JavStreamSources {
 
     /** Watch pages live at `/watch/{code}.html`; the site searches FC2 titles by number only. */
     suspend fun javfc2(code: String, subtitleCallback: (SubtitleFile) -> Unit, callback: (ExtractorLink) -> Unit) {
-        var document = app.get(JavStreamParser.javFc2Url(JAVFC2, code)).document
+        var document = javfc2.get(JavStreamParser.javFc2Url(JAVFC2, code)).document
         var stream = JavStreamParser.javFc2Stream(document)
         if (stream == null) {
             val page = JavStreamParser.findPage(
-                app.get("$JAVFC2/search/?q=${query(code)}&per_page=0").document,
-                ".movie-container > div", ".movie-title a", code, JAVFC2
+                javfc2.get("$JAVFC2/search?q=${query(code)}&per_page=0").document,
+                JavStreamParser.JAVFC2_CARDS, JavStreamParser.JAVFC2_LINK, code, JAVFC2
             ) ?: return
-            document = app.get(page).document
+            document = javfc2.get(page).document
             stream = JavStreamParser.javFc2Stream(document) ?: return
         }
         JavStreamParser.javFc2Subtitles(document, JAVFC2).forEach { (label, url) ->
-            subtitleCallback(newSubtitleFile(label, url))
+            // The .vtt sits behind the same challenge, and the player fetches it on its own.
+            subtitleCallback(newSubtitleFile(label, url) {
+                headers = javfc2.headers(url) + mapOf("Referer" to "$JAVFC2/")
+            })
         }
         // Segments sit behind fake .png names, which M3u8Helper rejects, so the player probes the playlist itself.
         callback(newExtractorLink("JavFC2", "JavFC2", stream, ExtractorLinkType.M3U8) {
@@ -228,13 +241,16 @@ internal object JavStreamSources {
 }
 
 /**
- * supjav.com answers every path with a Cloudflare challenge. The first request solves it alone; later ones
+ * supjav.com and javfc2.xyz answer every path with a Cloudflare challenge. The first request solves it alone; later ones
  * replay the clearance two at a time, since 5+ parallel requests deadlock inside CloudflareKiller.
  */
 private class CloudflareGate(private val cloudflare: CloudflareKiller) {
     @Volatile private var warmUntil = 0L
     private val lock = Mutex()
     private val slots = Semaphore(2)
+
+    /** The clearance cookie and user agent the challenge was solved with. */
+    fun headers(url: String): Map<String, String> = cloudflare.getCookieHeaders(url).toMap()
 
     suspend fun get(url: String): NiceResponse {
         if (System.currentTimeMillis() >= warmUntil) lock.withLock {

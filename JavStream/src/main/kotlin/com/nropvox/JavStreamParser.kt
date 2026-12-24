@@ -29,7 +29,9 @@ internal object JavStreamParser {
     private val tokenRegex = Regex("[a-z]+|[0-9]+")
     private val fc2Regex = Regex("""^fc2[-_ ]?ppv[-_ ]?(\d+)$""", RegexOption.IGNORE_CASE)
     private val missavSuffixes = "(?:-uncensored-leak|-english-subtitle)?"
-    private val javFc2SrcRegex = Regex("""src:\s*['"](https?://[^'"]+)['"]""")
+    private val javFc2SrcRegex = Regex("""\bsrc\s*:\s*['"](https?://[^'"\s]+)['"]""")
+    const val JAVFC2_CARDS = ".movie-container > article, .movie-container > div"
+    const val JAVFC2_LINK = "a.modern-movie-card__link[href], .movie-title a[href]"
     private val javhdServerRegex = Regex("""server\((\d+),\s*(\d+)\)""")
     private val atobRegex = Regex("""window\.atob\("([^"]+)"\)""")
     private val olidRegex = Regex("""var OLID = '([^']+)'""")
@@ -146,8 +148,11 @@ internal object JavStreamParser {
 
     fun javFc2Url(base: String, code: String): String = "$base/watch/${code.lowercase()}.html"
 
-    fun javFc2Stream(root: Element): String? =
-        javFc2SrcRegex.find(root.select("#player-div script").html())?.groupValues?.get(1)
+    /** The script holding the player's `sources` list has moved between wrappers before, so every inline script is read. */
+    fun javFc2Stream(root: Element): String? = root.select("script").firstNotNullOfOrNull { script ->
+        script.data().takeIf { "sources" in it }
+            ?.let { javFc2SrcRegex.find(it.replace("\\/", "/"))?.groupValues?.get(1) }
+    }
 
     fun javFc2Subtitles(root: Element, base: String): List<Pair<String, String>> =
         root.select("track[kind=subtitles][src]").mapNotNull { track ->

@@ -1,7 +1,9 @@
 package com.nropvox
 
+import android.widget.Toast
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.api.Log
+import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.base64Decode
@@ -20,6 +22,7 @@ import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jsoup.Jsoup
 
@@ -194,6 +197,16 @@ class SexTBPage : ExtractorApi() {
                             )
                         ).also { cookies += it.cookies }.parsedSafe<PlayerResponse>() ?: continue
                         val decryptionKey = currentPk.orEmpty()
+                        refusal(response.code)?.let { reason ->
+                            Log.w(name, "$url: ${response.code}")
+                            // JavStream has other sources to play, so only the SexTB provider shows the reason.
+                            if (referer != null && playerUrls.isEmpty()) {
+                                showToast(reason, Toast.LENGTH_LONG)
+                                // The app follows up with its own "No Links Found", which replaces this message.
+                                delay(REASON_SHOWN_MS)
+                            }
+                            return@coroutineScope
+                        }
                         currentPt = response.nextPt ?: currentPt
                         currentPk = response.nextPk ?: currentPk
                         val encrypted = response.playerEnc ?: continue
@@ -212,6 +225,17 @@ class SexTBPage : ExtractorApi() {
         }
     }
 
+    private companion object {
+        const val REASON_SHOWN_MS = 3_000L
+    }
+
+    /** Why the site keeps every player of a title back; it answers the same for each server, so asking on is pointless. */
+    private fun refusal(code: String?): String? = when (code) {
+        "E_ADBLOCK" -> "SexTB has used up today's ad-free videos. Try again tomorrow or use another source."
+        "E_HUMAN" -> "SexTB wants a human check before it plays more videos. Try again later or use another source."
+        else -> null
+    }
+
     private fun decryptPlayer(encoded: String, key: String): String {
         return try {
             val decoded = base64Decode(encoded)
@@ -227,6 +251,7 @@ class SexTBPage : ExtractorApi() {
     }
 
     data class PlayerResponse(
+        @JsonProperty("code") val code: String? = null,
         @JsonProperty("player_enc") val playerEnc: String? = null,
         @JsonProperty("next_pt") val nextPt: String? = null,
         @JsonProperty("next_pk") val nextPk: String? = null

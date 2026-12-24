@@ -1,4 +1,4 @@
-version = 13
+version = 14
 
 cloudstream {
     authors = listOf("NropVox")
@@ -12,3 +12,5 @@ cloudstream {
 
 // The MyPikPak proxy client, catalog models and parser are shared with the MyPikPak plugin.
 android.sourceSets.getByName("main").kotlin.directories.add("../shared/mypikpak")
+
+android.sourceSets.getByName("main").kotlin.directories.add("../shared/ltxjavsource")

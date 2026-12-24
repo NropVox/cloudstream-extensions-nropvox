@@ -22,7 +22,7 @@ class MyPikPakPlugin : Plugin() {
 
     override fun load(context: Context) {
         val pref = context.getSharedPreferences(MYPIKPAK_PREF_FILE, Context.MODE_PRIVATE)
-        registerMainAPI(MyPikPak(pref))
+        registerMainAPI(MyPikPak(pref, context.cacheDir))
 
         openSettings = { ctx ->
             val activity = ctx as AppCompatActivity

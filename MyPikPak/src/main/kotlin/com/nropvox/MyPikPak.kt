@@ -32,6 +32,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 
 /**
  * One public PikPak share (the "JAV LTX 98Tang" share, shown as "98Tang PikPak"), reached through the user's mypikpak-proxy Worker.
@@ -40,7 +41,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * signed URLs. Covers, actresses, studios and ratings come from `pikpak-catalog-<date>.json`, which the share keeps
  * in its "TamperMonkey Filter" folder; the rows and search are built from it without any proxy call.
  */
-class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
+class MyPikPak(private val pref: SharedPreferences? = null, cacheDir: File? = null) : MainAPI() {
     override var mainUrl = MyPikPakParser.SHARE_HOST
     override var name = "98Tang PikPak"
     override var lang = "en"
@@ -54,7 +55,7 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
     private val apiKey: String
         get() = pref?.getString(MYPIKPAK_KEY_PREF, null)?.trim()?.ifBlank { null } ?: BuildConfig.MYPIKPAK_KEY
 
-    private val client = MyPikPakClient({ proxy }, { apiKey }, name)
+    private val client = MyPikPakClient({ proxy }, { apiKey }, name, cacheDir = { cacheDir })
 
     override val mainPage = mainPageOf(
         "new" to "New",
@@ -176,9 +177,7 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
             val subtitles = playData.files.firstNotNullOfOrNull { MyPikPakParser.extractCode(it.name) }?.let { code ->
                 async {
                     try {
-                        withTimeoutOrNull(SUBTITLE_TIMEOUT_MS) {
-                            loadExtractor("https://subtitlecat.com/?query=$code", subtitleCallback, callback)
-                        } ?: Log.w(name, "$code: SubtitleCat timed out")
+                        loadExtractor("https://subtitlecat.com/?query=$code", subtitleCallback, callback)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -187,7 +186,11 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
                 }
             }
             val count = client.emitLinks(playData.files, name, callback = callback)
-            subtitles?.await()
+            // The player starts only once this returns, so subtitles that are still loading get a few seconds and no more.
+            if (subtitles != null && withTimeoutOrNull(SUBTITLE_GRACE_MS) { subtitles.await() } == null) {
+                Log.w(name, "SubtitleCat is slow, playing without it")
+                subtitles.cancel()
+            }
             count
         }
         if (emitted == 0 && playData.files.isNotEmpty()) throw ErrorLoadingException("mypikpak-proxy gave no playable link")
@@ -198,6 +201,6 @@ class MyPikPak(private val pref: SharedPreferences? = null) : MainAPI() {
 
     companion object {
         private const val PAGE_SIZE = 40
-        private const val SUBTITLE_TIMEOUT_MS = 20_000L
+        private const val SUBTITLE_GRACE_MS = 3_000L
     }
 }

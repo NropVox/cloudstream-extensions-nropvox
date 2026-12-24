@@ -43,6 +43,15 @@ class HentaverseParserTest {
         )
     }
 
+    /** shoujo-kyouiku-re-episode-1, 2026-12-24: `renditions/1080p.mp4` is a 404 there. */
+    @Test fun versionedRenditionsKeepTheirFolder() {
+        val base = "https://cdn.hentaverse.com/uploads/videos/abc/renditions/v2"
+        val video = mapped.copy(videoPath = "uploads/videos/abc/renditions", mp4Path = "uploads/videos/abc/renditions/v2/1080p.mp4")
+        assertEquals(base, HentaverseParser.renditionsBase(video))
+        assertEquals("$base/1080p.mp4", HentaverseParser.singleMp4(video))
+        assertTrue(HentaverseParser.hasHls(video.copy(videoPath = "uploads/videos/abc/renditions/v2", videoType = null)))
+    }
+
     @Test fun otherVideoTypesPlayTheirPathDirectly() {
         val single = HvVideo(id = "x", videoPath = "uploads/videos/abc/video.mp4", videoType = "upload")
         assertFalse(HentaverseParser.hasHls(single))

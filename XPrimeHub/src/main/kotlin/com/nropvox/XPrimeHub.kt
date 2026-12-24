@@ -30,7 +30,7 @@ import java.net.URLEncoder
 import java.util.Collections
 
 class XPrimeHub : MainAPI() {
-    override var mainUrl = "https://xprimehub.pics"
+    override var mainUrl = "https://xprimehub.rest"
     override var name = "XPrimeHub"
     override var lang = "hi"
     override val hasMainPage = true

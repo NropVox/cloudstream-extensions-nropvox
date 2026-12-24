@@ -12,7 +12,8 @@ class PornhubParserTest {
     @Test
     fun cardsParseStableVideoMarkup() {
         val doc = Jsoup.parse(
-            """<ul>
+            """<ul id="hottestMenuSection"><li class="pcVideoListItem"><a href="/view_video.php?viewkey=promo" title="Promo"></a></li></ul>
+            <ul id="videoCategory">
                 <li class="pcVideoListItem"><a href="/view_video.php?viewkey=abc123" title="Sample Video"><img src="https://img.example/poster.jpg"></a></li>
                 <li class="pcVideoListItem"><a href="/view_video.php?viewkey=abc123" title="Sample Video"><img src="x"></a></li>
                 <li class="pcVideoListItem"><a href="/view_video.php?viewkey=def456"><img src="data:image/gif;base64,placeholder" data-image="https://img.example/other.jpg" alt="Other Video"></a></li>
@@ -34,6 +35,7 @@ class PornhubParserTest {
             """<html><head>
                 <title>Sample Video - Pornhub.com</title>
                 <meta property="og:title" content="Sample Video">
+                <meta property="video:duration" content="1139">
                 <meta property="og:image" content="https://img.example/poster.jpg">
                 <meta property="og:description" content="A sample description">
                 <script>var flashvars_123 = {"mediaDefinitions":[
@@ -47,6 +49,7 @@ class PornhubParserTest {
         assertEquals("Sample Video", detail.title)
         assertEquals("https://img.example/poster.jpg", detail.poster)
         assertEquals("A sample description", detail.plot)
+        assertEquals(19, detail.minutes)
         assertEquals(listOf(240, 720, 720), detail.media.map { it.quality })
         assertEquals(listOf("hls", "hls", "mp4"), detail.media.map { it.format })
     }

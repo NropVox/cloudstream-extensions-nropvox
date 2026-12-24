@@ -18,6 +18,7 @@ import com.lagradost.cloudstream3.newHomePageResponse
 import com.lagradost.cloudstream3.newMovieLoadResponse
 import com.lagradost.cloudstream3.newMovieSearchResponse
 import com.lagradost.cloudstream3.newSearchResponseList
+import com.lagradost.cloudstream3.network.WebViewResolver
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
@@ -26,7 +27,8 @@ import com.lagradost.cloudstream3.utils.newExtractorLink
 /**
  * WordPress JAV site (theme `retrotube`). Each post plays one default server: an x.videplay.us embed whose inline
  * fallback names a master playlist. Its segments are TikTok CDN files disguised as PNG, which the player probes itself.
- */
+ */import kotlinx.coroutines.CancellationException
+
 class JavCC : MainAPI() {
     override var mainUrl = "https://javcc.me"
     override var name = "JavCC"
@@ -85,8 +87,15 @@ class JavCC : MainAPI() {
             Log.w(name, "no player on $data")
             return false
         }
-        val embedPage = app.get(embed, referer = "$mainUrl/").text
-        val master = JavCCParser.masterUrl(embedPage)
+        // The embed host is slow at times; don't let the plain request use up the WebView's turn.
+        val embedPage = try {
+            app.get(embed, referer = "$mainUrl/", timeout = 10L).text
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ""
+        }
+        val master = JavCCParser.masterUrl(embedPage) ?: sniffPlaylist(embed, "$mainUrl/")
         if (master == null) {
             Log.w(name, "no master playlist in $embed")
             return false
@@ -104,6 +113,24 @@ class JavCC : MainAPI() {
             quality = playlist?.let(JavCCParser::masterHeight) ?: Qualities.Unknown.value
         })
         return true
+    }
+
+    /**
+     * Newer embeds decrypt the playlist address in the page's own player, so the page runs in a WebView until the
+     * player asks for it.
+     */
+    private suspend fun sniffPlaylist(embed: String, referer: String): String? = WebViewResolver(
+        interceptUrl = Regex("""\.m3u8"""),
+        userAgent = null,
+        useOkhttp = false,
+        // On mobile the player fetches nothing until Play is pressed. Runs repeatedly while the page loads.
+        script = PRESS_PLAY,
+        timeout = SNIFF_TIMEOUT_MS,
+    ).resolveUsingWebView(embed, referer = referer).first?.url?.toString()
+
+    private companion object {
+        const val SNIFF_TIMEOUT_MS = 30_000L
+        const val PRESS_PLAY = "try { var p = jwplayer(); if (p.getState() !== 'playing') { p.setMute(true); p.play(); } } catch (e) {}"
     }
 
     private fun JavCCCard.toSearchResponse(): SearchResponse =

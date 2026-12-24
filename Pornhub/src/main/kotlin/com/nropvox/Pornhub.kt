@@ -19,6 +19,7 @@ import com.lagradost.cloudstream3.newSearchResponseList
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.newExtractorLink
+import kotlinx.coroutines.CancellationException
 import okhttp3.Interceptor
 import java.net.URLEncoder
 
@@ -31,10 +32,10 @@ class Pornhub : MainAPI() {
     override val supportedTypes = setOf(TvType.NSFW)
 
     override val mainPage = mainPageOf(
-        "$mainUrl/video" to "Latest",
+        "$mainUrl/video?o=cm" to "Newest",
+        "$mainUrl/video" to "Hottest",
         "$mainUrl/video?o=tr&t=m" to "Top Rated",
         "$mainUrl/video?o=mv&t=m" to "Most Viewed",
-        "$mainUrl/video?o=cm&t=m" to "Most Discussed",
     )
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
@@ -64,6 +65,7 @@ class Pornhub : MainAPI() {
             posterUrl = detail.poster
             posterHeaders = mapOf("Referer" to "$mainUrl/")
             plot = detail.plot
+            duration = detail.minutes
         }
     }
 
@@ -73,7 +75,8 @@ class Pornhub : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit,
     ): Boolean {
-        val detail = PornhubParser.detail(app.get(data, referer = data).document) ?: return false
+        val page = app.get(data, referer = data)
+        val detail = PornhubParser.detail(page.document) ?: return false
         var emitted = false
         detail.media.filter { it.format == "hls" }.distinctBy { it.url }.forEach { media ->
             callback(newExtractorLink(name, "$name ${media.quality ?: 0}p", media.url, ExtractorLinkType.M3U8) {
@@ -85,8 +88,14 @@ class Pornhub : MainAPI() {
         // The mp4 mediaDefinition is a get_media JSON endpoint, not a video file. Emitting it as a
         // VIDEO link is what left the player loading forever, so resolve it to real files first.
         detail.media.filter { it.format == "mp4" }.distinctBy { it.url }.forEach { media ->
-            val files = runCatching { PornhubParser.mp4Sources(app.get(media.url, referer = data).text) }
-                .getOrDefault(emptyList())
+            // get_media answers [] without the session cookie set by the video page.
+            val files = try {
+                PornhubParser.mp4Sources(app.get(media.url, referer = data, cookies = page.cookies).text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
             files.forEach { file ->
                 val height = file.quality ?: media.quality ?: 0
                 callback(newExtractorLink(name, "$name ${height}p MP4", file.url, ExtractorLinkType.VIDEO) {

@@ -26,6 +26,7 @@ import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.newExtractorLink
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -236,11 +237,14 @@ class Hanime : MainAPI() {
         var found = false
         for (link in links) {
             val url = link.url ?: continue
-            // https://pixeldrain.com/u/<id> -> direct file https://pixeldrain.com/api/file/<id>
-            val id = url.substringAfter("/u/", "").substringBefore('?').ifEmpty { continue }
-            val host = url.substringBefore("/u/")
+            val file = HanimeParser.pixeldrainFile(url) ?: continue
+            // Some networks block Pixeldrain. As the best quality it would be picked first and stall the player.
+            if (!reachable(file)) {
+                Log.w(name, "Pixeldrain unreachable, skipping $file")
+                continue
+            }
             callback(
-                newExtractorLink(name, "$name Pixeldrain", "$host/api/file/$id", ExtractorLinkType.VIDEO) {
+                newExtractorLink(name, "$name Pixeldrain", file, ExtractorLinkType.VIDEO) {
                     quality = link.height ?: 0
                     headers = browserHeaders
                 }
@@ -248,6 +252,15 @@ class Hanime : MainAPI() {
             found = true
         }
         return found
+    }
+
+    /** Asked through the app's client, so its DNS setting applies. */
+    private suspend fun reachable(url: String): Boolean = try {
+        app.head(url, headers = browserHeaders, timeout = 8L).isSuccessful
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
     }
 
     private suspend fun handshake(payload: Map<String, Any>): com.lagradost.nicehttp.NiceResponse {

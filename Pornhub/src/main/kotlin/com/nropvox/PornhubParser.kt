@@ -15,6 +15,7 @@ object PornhubParser {
         val poster: String?,
         val plot: String?,
         val media: List<Media>,
+        val minutes: Int? = null,
     )
 
     private val pagePattern = Regex("""[?&]page=(\d+)""")
@@ -22,7 +23,10 @@ object PornhubParser {
     private val flashvarsPattern = Regex("""var\s+flashvars_\d+\s*=\s*(\{.*?\});""", setOf(RegexOption.DOT_MATCHES_ALL))
     private val mapper = ObjectMapper()
 
-    fun cards(doc: Document, base: String): List<Card> = doc.select("li.pcVideoListItem").mapNotNull { item ->
+    // The menu, playlist and "bottom" lists use the same cards for promoted videos, even on an empty search.
+    private const val CARDS = "#videoCategory li.pcVideoListItem, #videoSearchResult li.pcVideoListItem"
+
+    fun cards(doc: Document, base: String): List<Card> = doc.select(CARDS).mapNotNull { item ->
         val link = item.selectFirst("a[href*=/view_video.php?viewkey=]") ?: return@mapNotNull null
         val image = item.selectFirst("img")
         val title = link.attr("title").ifBlank { link.text() }.ifBlank { image?.attr("alt").orEmpty() }.trim()
@@ -47,6 +51,7 @@ object PornhubParser {
             poster = doc.selectFirst("meta[property=og:image]")?.attr("content")?.ifBlank { null },
             plot = doc.selectFirst("meta[property=og:description]")?.attr("content")?.ifBlank { null },
             media = media,
+            minutes = doc.selectFirst("meta[property=video:duration]")?.attr("content")?.toIntOrNull()?.let { (it + 30) / 60 }?.takeIf { it > 0 },
         )
     }
 

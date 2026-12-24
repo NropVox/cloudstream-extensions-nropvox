@@ -36,6 +36,22 @@ class SexTBParserTest {
         assertEquals("$base/new-releases/pg-4", SexTBParser.listUrl("$base/new-releases/", 4))
     }
 
+    @Test fun menuLinksGiveTheRealListUrls() {
+        val menu = Jsoup.parse(
+            """<ul class="navbar-submenu"><li><a href="/genre/ltx-encode-s69gd8nr">LTX</a></li>
+            <li><a href="/genre/beautiful-girl-gfj6q48a">Beautiful Girl</a></li></ul>
+            <a href="https://sextb.net/studio/fc2ppv-o4hnp3df">FC2PPV</a><a href="/genres">All</a><a href="/bony-220">BONY-220</a>"""
+        )
+        assertEquals(
+            mapOf(
+                "$base/genre/ltx-encode" to "$base/genre/ltx-encode-s69gd8nr",
+                "$base/genre/beautiful-girl" to "$base/genre/beautiful-girl-gfj6q48a",
+                "$base/studio/fc2ppv" to "$base/studio/fc2ppv-o4hnp3df",
+            ),
+            SexTBParser.menuLinks(menu, base)
+        )
+    }
+
     @Test fun listCardsSkipTheAdAndKeepCodeQualityAndPoster() {
         val cards = SexTBParser.cards(page("search-page1.html"), base)
         assertEquals(5, cards.size)

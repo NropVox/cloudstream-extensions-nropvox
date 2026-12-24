@@ -199,9 +199,7 @@ class MyPikPakLtx(private val pref: SharedPreferences? = null) : MainAPI() {
             val subtitles = playData.files.firstNotNullOfOrNull { MyPikPakParser.extractCode(it.name) }?.let { code ->
                 async {
                     try {
-                        withTimeoutOrNull(SUBTITLE_TIMEOUT_MS) {
-                            loadExtractor("https://subtitlecat.com/?query=$code", subtitleCallback, callback)
-                        } ?: Log.w(name, "$code: SubtitleCat timed out")
+                        loadExtractor("https://subtitlecat.com/?query=$code", subtitleCallback, callback)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -210,7 +208,11 @@ class MyPikPakLtx(private val pref: SharedPreferences? = null) : MainAPI() {
                 }
             }
             val count = client.emitLinks(playData.files, name, callback = callback)
-            subtitles?.await()
+            // The player starts only once this returns, so subtitles that are still loading get a few seconds and no more.
+            if (subtitles != null && withTimeoutOrNull(SUBTITLE_GRACE_MS) { subtitles.await() } == null) {
+                Log.w(name, "SubtitleCat is slow, playing without it")
+                subtitles.cancel()
+            }
             count
         }
         if (emitted == 0) throw ErrorLoadingException("mypikpak-proxy gave no playable link")
@@ -227,6 +229,6 @@ class MyPikPakLtx(private val pref: SharedPreferences? = null) : MainAPI() {
         private const val SHEET_TTL_MS = 6 * 60 * 60 * 1000L
         private const val SHEET_RETRY_MS = 10 * 60 * 1000L
         private const val SHEET_TIMEOUT_MS = 45_000L
-        private const val SUBTITLE_TIMEOUT_MS = 20_000L
+        private const val SUBTITLE_GRACE_MS = 3_000L
     }
 }

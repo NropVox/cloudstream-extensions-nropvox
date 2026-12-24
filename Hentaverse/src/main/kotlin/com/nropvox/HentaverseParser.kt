@@ -6,7 +6,8 @@ import java.net.URLEncoder
 object HentaverseParser {
     const val CDN = "https://cdn.hentaverse.com"
 
-    private val renditionsDir = Regex("""/renditions/?$""", RegexOption.IGNORE_CASE)
+    // Newer uploads keep theirs under `/renditions/v2`; the parent folder has no files then.
+    private val renditionsDir = Regex("""/renditions(?:/v\d+)?/?$""", RegexOption.IGNORE_CASE)
     private val streamHeight = Regex("""#EXT-X-STREAM-INF:[^\n]*RESOLUTION=\d+x(\d+)""")
 
     /** API paths are relative (`uploads/series/x.webp`); a few may already be absolute. */

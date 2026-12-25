@@ -7,6 +7,7 @@ import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.extractors.Filesim
 import com.lagradost.cloudstream3.extractors.MixDrop
+import com.lagradost.cloudstream3.extractors.StreamTape
 import com.lagradost.cloudstream3.extractors.StreamWishExtractor
 import com.lagradost.cloudstream3.extractors.VidHidePro
 import com.lagradost.cloudstream3.extractors.VidStack
@@ -298,7 +299,7 @@ open class Hanerix : ExtractorApi() {
     }
 }
 
-class HgLink : ExtractorApi() {
+open class HgLink : ExtractorApi() {
     override val name = "HGLink"
     override val mainUrl = "https://hglink.to"
     override val requiresReferer = false
@@ -318,6 +319,45 @@ class HgLink : ExtractorApi() {
 
         loadExtractor(newUrl, referer, subtitleCallback, callback)
     }
+}
+
+class HgCloud : HgLink() {
+    override val mainUrl = "https://hgcloud.to"
+}
+
+/** Embeds that redirect to a rotating player domain, whose packed script names the playlist. */
+abstract class RedirectedPackedPlayer : ExtractorApi() {
+    override val requiresReferer = false
+
+    override suspend fun getUrl(
+        url: String,
+        referer: String?,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ) {
+        val page = app.get(url, referer = referer)
+        emitPackedM3u8(
+            source = name,
+            text = page.text,
+            referer = URI(page.url).resolve("/").toString(),
+            keep = { true },
+            callback = callback,
+        )
+    }
+}
+
+class LPlayGo : RedirectedPackedPlayer() {
+    override val name = "LuluStream"
+    override val mainUrl = "https://lplaygo.com"
+}
+
+class Minochinos : RedirectedPackedPlayer() {
+    override val name = "VidHide"
+    override val mainUrl = "https://minochinos.com"
+}
+
+class StreamTapeTo : StreamTape() {
+    override var mainUrl = "https://streamtape.to"
 }
 
 class RyderJet : VidHidePro() {

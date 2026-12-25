@@ -7,8 +7,8 @@ This repository only contains adult (18+) providers. General-audience providers 
 
 ## 🔌 Plugins
 
-Hanime, HentaiHaven, HentaiMama, Hentaverse, HStream, JavCC, JavFc2, JavHdz, JavStream, Javtiful, LtxJav, MissAV, SexTB, SupJav, XPrimeHub,
-plus **JavExtractors**, which the JAV providers need installed.
+Hanime, HentaiHaven, HentaiMama, Hentaverse, HStream, JavCC, JavFc2, JavHdz, JavStream, Javtiful, LtxJav, MissAV, PornHoarder, SexTB, SupJav, XPrimeHub,
+plus **JavExtractors**, which the JAV providers and PornHoarder need installed.
 
 ## 📲 Installation
 

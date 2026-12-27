@@ -130,6 +130,8 @@ class MyPikPakParserTest {
         val idx = catalog
         assertEquals(listOf("300MIUM-1480"), idx.search("mium-1480").map { it.code })
         assertEquals(listOf("300MIUM-1480"), idx.search("300MIUM-1480").map { it.code })
+        assertEquals(listOf("300MIUM-1480"), idx.search("mium 1480").map { it.code })
+        assertEquals(listOf("300MIUM-1480"), idx.search(" 300mium  1480 ").map { it.code })
         assertEquals(listOf("107SENN-006"), idx.search("kirishima").map { it.code })
         assertEquals(3, idx.search("GANA").size)
         assertEquals(1, idx.searchFolders("tsuno").size)

@@ -270,11 +270,11 @@ class PikCatalogIndex(val catalog: PikCatalog) {
             .sortedWith(compareByDescending<FolderEntry> { it.latest.orEmpty() }.thenByDescending { it.folder.name })
     }
 
-    /** The userscript's search: code (aliases folded), actress latin or Japanese name, studio name. Newest first. */
+    /** The userscript's search: code (aliases folded, `ssis 404` is `ssis-404`), actress latin or Japanese name, studio name. Newest first. */
     fun search(query: String): List<Entry> {
         val q = query.trim().uppercase()
         if (q.isEmpty()) return emptyList()
-        val qCanon = MyPikPakParser.canonCode(q)
+        val qCanon = MyPikPakParser.canonCode(q.replace(SPACED_CODE_RE, "$1-$2"))
         return latest.filter { e ->
             MyPikPakParser.canonCode(e.code).contains(qCanon) ||
                 actressesOf(e.movie).any { it.name.uppercase().contains(q) || it.jp.orEmpty().uppercase().contains(q) } ||
@@ -290,5 +290,8 @@ class PikCatalogIndex(val catalog: PikCatalog) {
 
     companion object {
         const val MIN_VOTES = 50
+
+        /** A whole query that is a code typed with a space: a prefix with a letter in it, then the number. */
+        private val SPACED_CODE_RE = Regex("""^([A-Z0-9]*[A-Z][A-Z0-9]*)\s+(\d+[A-Z]*)$""")
     }
 }

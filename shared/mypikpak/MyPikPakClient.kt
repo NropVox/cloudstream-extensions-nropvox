@@ -120,6 +120,7 @@ class MyPikPakClient(
         sourceName: String,
         waitSeconds: Int = 25,
         attempts: Int = PLAY_ATTEMPTS,
+        preferHls: Boolean = false,
         callback: (ExtractorLink) -> Unit,
     ): Int {
         val results = coroutineScope {
@@ -135,8 +136,9 @@ class MyPikPakClient(
                 }
             }.awaitAll().filterNotNull()
         }
-        val ordered = results.flatMap { (file, result) -> MyPikPakParser.linkSpecs(result).map { file to it } }
-            .sortedBy { it.second.hls }
+        // Across several files, every link of the preferred kind goes before any of the other.
+        val ordered = results.flatMap { (file, result) -> MyPikPakParser.linkSpecs(result, preferHls).map { file to it } }
+            .sortedBy { it.second.hls != preferHls }
         for ((file, spec) in ordered) {
             val variant = if (files.size > 1) MyPikPakParser.variantLabel(file.name) ?: "main" else null
             val label = listOfNotNull(sourceName, variant, spec.label).joinToString(" ")

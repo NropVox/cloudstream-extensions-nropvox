@@ -156,17 +156,26 @@ object MyPikPakParser {
     /** [rank] is the Cloudstream quality the link is sorted by; [height] the real one when known. */
     data class LinkSpec(val label: String, val url: String, val hls: Boolean, val height: Int?, val rank: Int = height ?: 0)
 
-    private val TIERS = listOf(480, 720, 1080, 1440, 2160)
+    private val TIERS = listOf(360, 480, 720, 1080, 1440, 2160)
 
     /**
      * Original first (progressive, source codec, usually h264), then the HLS transcodes (HEVC) from the highest.
      * The original's height isn't in the answer, so it ranks one tier above the best transcode to be picked first.
+     * With [preferHls] the transcodes come first and the original ranks one tier below the lowest of them.
      */
-    fun linkSpecs(play: ProxyPlay): List<LinkSpec> = rawSpecs(play).let { specs ->
-        val best = specs.mapNotNull { it.height }.maxOrNull() ?: 720
-        // Strictly above every transcode, even when the best one is already the top tier.
-        val originalRank = TIERS.firstOrNull { it > best } ?: (best + 1)
-        specs.map { if (it.height == null) it.copy(rank = originalRank) else it }
+    fun linkSpecs(play: ProxyPlay, preferHls: Boolean = false): List<LinkSpec> = rawSpecs(play).let { specs ->
+        val heights = specs.mapNotNull { it.height }
+        val below = preferHls && specs.any { it.hls }
+        val originalRank = if (below) {
+            val worst = heights.minOrNull() ?: 480
+            TIERS.lastOrNull { it < worst } ?: (worst - 1)
+        } else {
+            val best = heights.maxOrNull() ?: 720
+            // Strictly above every transcode, even when the best one is already the top tier.
+            TIERS.firstOrNull { it > best } ?: (best + 1)
+        }
+        val ranked = specs.map { if (it.height == null) it.copy(rank = originalRank) else it }
+        if (below) ranked.sortedBy { !it.hls } else ranked
     }
 
     private fun rawSpecs(play: ProxyPlay): List<LinkSpec> {

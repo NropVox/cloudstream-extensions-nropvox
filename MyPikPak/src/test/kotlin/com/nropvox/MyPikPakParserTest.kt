@@ -182,6 +182,12 @@ class MyPikPakParserTest {
         assertEquals("VP9Bqf2GNEyTJRVX-uXcfWAso2", catalog.id)
     }
 
+    @Test fun preferHlsPutsTheOriginalBelowEveryTranscode() {
+        val specs = MyPikPakParser.linkSpecs(MyPikPakParser.parsePlay(res("play_json.json")), preferHls = true)
+        assertEquals(listOf("720p HLS", "480p HLS", "Original"), specs.map { it.label })
+        assertEquals(listOf(720, 480, 360), specs.map { it.rank })
+    }
+
     @Test fun playAnswerBecomesOriginalThenHls() {
         val specs = MyPikPakParser.linkSpecs(MyPikPakParser.parsePlay(res("play_json.json")))
         assertEquals(listOf("Original", "720p HLS", "480p HLS"), specs.map { it.label })

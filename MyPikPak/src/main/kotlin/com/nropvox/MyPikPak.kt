@@ -185,7 +185,7 @@ class MyPikPak(private val pref: SharedPreferences? = null, cacheDir: File? = nu
                     }
                 }
             }
-            val count = client.emitLinks(playData.files, name, callback = callback)
+            val count = client.emitLinks(playData.files, name, preferHls = true, callback = callback)
             // The player starts only once this returns, so subtitles that are still loading get a few seconds and no more.
             if (subtitles != null && withTimeoutOrNull(SUBTITLE_GRACE_MS) { subtitles.await() } == null) {
                 Log.w(name, "SubtitleCat is slow, playing without it")

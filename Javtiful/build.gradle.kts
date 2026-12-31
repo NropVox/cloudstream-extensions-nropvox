@@ -1,4 +1,4 @@
-version = 16
+version = 17
 
 cloudstream {
     authors = listOf("NropVox")
@@ -9,3 +9,6 @@ cloudstream {
     iconUrl =
         "https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://javtiful.com/main&size=128"
 }
+
+// The catalog and parser are shared with JavStream.
+android.sourceSets.getByName("main").kotlin.directories.add("../shared/javtifulsource")

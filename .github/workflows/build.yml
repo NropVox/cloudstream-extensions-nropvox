@@ -68,9 +68,6 @@ jobs:
 
       # The parser tests run before publishing: a failing parser is a broken provider for every user.
       - name: Test and build plugins
-        env:
-          # Built into JavStream, whose catalog can't load without it.
-          PORNDB_API_KEY: ${{ secrets.PORNDB_API_KEY }}
         run: |
           cd $GITHUB_WORKSPACE/src
           chmod +x gradlew

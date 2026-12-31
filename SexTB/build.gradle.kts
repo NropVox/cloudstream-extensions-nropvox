@@ -1,4 +1,4 @@
-version = 11
+version = 12
 
 cloudstream {
     authors = listOf("NropVox")
@@ -10,3 +10,6 @@ cloudstream {
     iconUrl =
         "https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://sextb.net/&size=128"
 }
+
+// The catalog and parser are shared with JavStream.
+android.sourceSets.getByName("main").kotlin.directories.add("../shared/sextbsource")

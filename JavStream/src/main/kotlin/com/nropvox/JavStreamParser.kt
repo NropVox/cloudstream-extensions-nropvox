@@ -7,7 +7,26 @@ import org.jsoup.nodes.Element
 import java.net.URI
 import kotlin.io.encoding.Base64
 
-/** ThePornDB's catalog answers, and the code matching and page shapes of the sites a code is looked up on. */
+/** The code of a catalog title, and the code matching and page shapes of the sites it is looked up on. */
+/** A site whose own provider code can be JavStream's catalog. */
+internal enum class JavStreamCatalog(val title: String, val mainUrl: String) {
+    SEXTB("SexTB", "https://sextb.net"),
+    MISSAV("MissAV", "https://missav.live"),
+    SUPJAV("SupJav", "https://supjav.com"),
+    JAVTIFUL("Javtiful", "https://javtiful.com");
+
+    companion object {
+        /** The saved setting; SexTB when unset. */
+        fun of(key: String?): JavStreamCatalog = values().firstOrNull { it.name == key } ?: SEXTB
+
+        /** The catalog a title page or list URL belongs to; null for the catalogs this plugin used before. */
+        fun ofUrl(url: String): JavStreamCatalog? = values().firstOrNull { url.startsWith("${it.mainUrl}/") }
+
+        /** A main page row's `data`: a full URL, except for SupJav, whose rows are paths. */
+        fun ofRow(data: String): JavStreamCatalog = ofUrl(data) ?: SUPJAV
+    }
+}
+
 internal object JavStreamParser {
     private val mapper = jacksonObjectMapper()
     private val tokenRegex = Regex("[a-z]+|[0-9]+")
@@ -19,65 +38,25 @@ internal object JavStreamParser {
     private val javhdServerRegex = Regex("""server\((\d+),\s*(\d+)\)""")
     private val atobRegex = Regex("""window\.atob\("([^"]+)"\)""")
     private val olidRegex = Regex("""var OLID = '([^']+)'""")
-    private val splitNumberRegex = Regex("""^([a-z]+)-(\d{4})-(\d)$""")
-    private val rentalPrefixRegex = Regex("""^(?!3dsvr)[1-9](?=[a-z]{2,}-)""")
-    private val paddedNumberRegex = Regex("""^([a-z]+)-(0\d{4}|00\d{3,})$""")
-    private val heyzoRegex = Regex("""^hz-(\d{4})$""")
-    private val undashedCodeRegex = Regex("""^([a-z]{2,6})(\d{3,5})$""", RegexOption.IGNORE_CASE)
+    private val titleTagsRegex = Regex("""^(?:\s|\[[^\]]*\]|uncensored\s+-\s+)+""", RegexOption.IGNORE_CASE)
+    private val fc2TitleRegex = Regex("""^fc2[-_ ]?(?:ppv)?[-_ ]?(\d{5,})""", RegexOption.IGNORE_CASE)
+    private val heyzoTitleRegex = Regex("""^(?:heyzo|hz)[-_ ]?(\d{4})""", RegexOption.IGNORE_CASE)
+    private val codeTitleRegex =
+        Regex("""^[a-z0-9]*[a-z][a-z0-9]*[-_]\d{2,}(?:[-_]\d{1,3}(?![a-z0-9]))?[a-z]?(?![a-z0-9])""", RegexOption.IGNORE_CASE)
     private val ltxjavSlugRegex = Regex("""/video/([^/?#]+)""")
     private val ltxjavFileRegex = Regex("""\bfile:\s*("(?:[^"\\]|\\.)*")""")
 
-    fun tpdbList(json: String): TpdbList = mapper.readValue(json)
-
-    fun tpdbTitle(json: String): TpdbTitle? = mapper.readValue<TpdbDetail>(json).data
-
     /**
-     * The code the source sites know a title by. TPDB's `external_id` is mostly that (`mida-605`), but some come from
-     * DMM content ids: zero-padded (`dht-01384`), split in the wrong place (`vrkm-0195-0`, content id `vrkm01950`) or
-     * with a rental edition's digit in front (`4midv-366`). Three-digit prefixes (`300MIUM`) belong to the code, and so
-     * do the zeros of `0303` and of dates (`cr-081014`).
+     * The code a catalog title starts with, after tags such as `[4K]` or MissAV's `Uncensored - `; blank when it has
+     * none. `MIDA-605-RM` (SexTB's reduced-mosaic upload) is `MIDA-605`, FC2 is spelled
+     * `FC2PPV-NNN`, and SexTB's `HZ-NNNN` is HEYZO.
      */
-    fun tpdbCode(title: TpdbTitle): String {
-        var code = title.externalId?.trim()?.lowercase().orEmpty()
-        splitNumberRegex.find(code)?.destructured?.let { (label, number, last) ->
-            if (title.url.orEmpty().trimEnd('/').endsWith("=$label$number$last")) code = "$label-$number$last"
-        }
-        code = code.replace(rentalPrefixRegex, "")
-        paddedNumberRegex.find(code)?.destructured?.let { (label, number) ->
-            code = "$label-${number.trimStart('0').padStart(3, '0')}"
-        }
-        return code.replace(heyzoRegex, "heyzo-$1").uppercase()
+    fun codeOf(title: String): String {
+        val text = title.replace(titleTagsRegex, "")
+        fc2TitleRegex.find(text)?.let { return "FC2PPV-${it.groupValues[1]}" }
+        heyzoTitleRegex.find(text)?.let { return "HEYZO-${it.groupValues[1]}" }
+        return codeTitleRegex.find(text)?.value?.uppercase().orEmpty()
     }
-
-    /** The code plus the title. Most TPDB titles already start with the `external_id`, which the code replaces. */
-    fun tpdbName(title: TpdbTitle): String {
-        val prefix = title.externalId?.trim().orEmpty()
-        val text = title.title?.trim().orEmpty()
-        val rest = if (prefix.isNotEmpty() && text.startsWith(prefix, ignoreCase = true))
-            text.drop(prefix.length).trimStart(' ', ':', '-') else text
-        return listOf(tpdbCode(title), rest).filter { it.isNotEmpty() }.joinToString(" ")
-    }
-
-    /** The cards of a list. Editions of one title (`midv-366`, `4midv-366`) share a code, so only the first is kept. */
-    fun tpdbCards(titles: List<TpdbTitle>): List<TpdbTitle> =
-        titles.filter { it.id.isNotEmpty() && tpdbName(it).isNotEmpty() }.distinctBy { t -> tpdbCode(t).ifEmpty { t.id } }
-
-    /** The whole landscape cover. TPDB's `poster` is a portrait strip cut out of it, often with the studio's logo on top. */
-    fun tpdbCover(title: TpdbTitle): String? = title.background?.medium ?: title.background?.large ?: title.poster
-
-    /** Performers as name to picture, under the person's own name where TPDB knows them. */
-    fun tpdbActors(title: TpdbTitle): List<Pair<String, String?>> = title.performers.orEmpty().mapNotNull { p ->
-        val name = p.parent?.name?.ifBlank { null } ?: p.name?.ifBlank { null } ?: return@mapNotNull null
-        name to (p.parent?.face ?: p.face)
-    }.distinctBy { it.first }
-
-    /** `https://theporndb.net/jav/{id}` → the id; null for pages of the JavDB catalog this plugin used before. */
-    fun tpdbId(url: String, base: String): String? =
-        url.takeIf { it.startsWith("$base/jav/") }?.removePrefix("$base/jav/")
-            ?.substringBefore('?')?.substringBefore('#')?.trim('/')?.ifEmpty { null }
-
-    /** TPDB finds nothing for `mida605`. */
-    fun tpdbQuery(query: String): String = query.trim().replace(undashedCodeRegex, "$1-$2")
 
     /** `fc2ppv-5000545` → `fc[-_ ]?2[-_ ]?ppv[-_ ]?5000545`, so each site's own spelling of the code matches. */
     private fun codeBody(code: String): String? {

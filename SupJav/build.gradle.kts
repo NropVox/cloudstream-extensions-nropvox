@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 cloudstream {
     authors = listOf("NropVox")
@@ -23,3 +23,6 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEa
 dependencies {
     testImplementation("junit:junit:4.13.2")
 }
+
+// The catalog and parser are shared with JavStream.
+android.sourceSets.getByName("main").kotlin.directories.add("../shared/supjavsource")

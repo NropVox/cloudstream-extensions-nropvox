@@ -1,4 +1,4 @@
-version = 6
+version = 7
 
 cloudstream {
     authors = listOf("NropVox")
@@ -9,3 +9,6 @@ cloudstream {
     tvTypes = listOf("NSFW")
     iconUrl = "https://missav.ws/missav/logo-square.png"
 }
+
+// The catalog and parser are shared with JavStream.
+android.sourceSets.getByName("main").kotlin.directories.add("../shared/missavsource")

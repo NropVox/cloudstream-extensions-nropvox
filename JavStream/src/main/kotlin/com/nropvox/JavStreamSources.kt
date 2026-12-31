@@ -23,7 +23,7 @@ import java.net.URLEncoder
 import java.util.Collections
 
 /**
- * Finds a JavDB movie code on each source site. Javtiful and MissAV watch pages are then resolved by the page
+ * Finds a movie code on each source site. Javtiful and MissAV watch pages are then resolved by the page
  * extractors of the JavExtractors plugin, which their own providers use too; JavGG, SupJav and JavHD list host
  * embeds, and JavFC2, JavHD's own player and LtxJav give an HLS playlist directly. MyPikPak is the user's own
  * PikPak share, reached through their mypikpak-proxy Worker.

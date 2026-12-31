@@ -2,19 +2,18 @@ package com.nropvox
 
 import android.util.Log
 import com.lagradost.cloudstream3.Actor
+import com.lagradost.cloudstream3.ErrorLoadingException
 import com.lagradost.cloudstream3.HomePageList
 import com.lagradost.cloudstream3.HomePageResponse
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageRequest
-import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.SearchResponseList
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.app
-import com.lagradost.cloudstream3.network.CloudflareKiller
 import com.lagradost.cloudstream3.mainPageOf
 import com.lagradost.cloudstream3.newHomePageResponse
 import com.lagradost.cloudstream3.newMovieLoadResponse
@@ -26,83 +25,110 @@ import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.loadExtractor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
 import java.util.Collections
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 class JavStream : MainAPI() {
-    override var mainUrl = "https://javdb.com"
+    override var mainUrl = "https://theporndb.net"
     override var name = "JavStream"
     override val hasMainPage = true
     override var lang = "en"
     override val hasQuickSearch = false
     override val supportedTypes = setOf(TvType.NSFW)
 
-    private val cloudflareInterceptor = CloudflareKiller()
-
-    private val commonHeaders get() = mapOf(
-        "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        "Referer" to "$mainUrl/",
-        "Accept-Language" to "en-US,en;q=0.9",
-        "Cookie" to "over18=1; locale=en"
-    )
-
-    // "Censored" is left out: it lists the same titles as "Latest". Uncensored, FC2 and anime lists need a JavDB login; FC2 and uncensored titles are still found by search.
+    // `orderBy`, then the studio's TPDB site ids. TPDB has no rankings, so the rows after the first two are studios. It
+    // files S1 and Moodyz under two sites each (the second one holds most of the new titles), which one row joins.
     override val mainPage = mainPageOf(
-        "${mainUrl}/" to "Latest",
-        "${mainUrl}/rankings/movies?p=daily&t=censored" to "Top Today",
-        "${mainUrl}/rankings/movies?p=weekly&t=censored" to "Top This Week",
-        "${mainUrl}/rankings/movies?p=monthly&t=censored" to "Top This Month",
+        "recently_released" to "New Releases",
+        "recently_created" to "Recently Added",
+        "recently_released|9510,75186" to "S1 NO.1 STYLE",
+        "recently_released|9577,76545" to "Moodyz",
+        "recently_released|9534" to "Idea Pocket",
+        "recently_released|9623" to "Madonna",
+        "recently_released|3216" to "Prestige",
+        "recently_released|2872" to "SOD Create",
+        "recently_released|9541" to "Faleno",
+        "recently_released|3119" to "HEYZO (Uncensored)",
     )
+
+    private suspend fun api(path: String): String {
+        if (BuildConfig.PORNDB_API_KEY.isBlank()) throw ErrorLoadingException("This build has no ThePornDB API key")
+        val response = app.get(
+            "$API/$path",
+            headers = mapOf("Authorization" to "Bearer ${BuildConfig.PORNDB_API_KEY}", "Accept" to "application/json")
+        )
+        return when (response.code) {
+            in 200..299 -> response.text
+            401, 403 -> throw ErrorLoadingException("ThePornDB refused the API key (HTTP ${response.code})")
+            else -> throw ErrorLoadingException("ThePornDB answered HTTP ${response.code}")
+        }
+    }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val document = app.get(
-            JavStreamParser.pageUrl(request.data, page), headers = commonHeaders, interceptor = cloudflareInterceptor
-        ).document
-        val items = JavStreamParser.javdbItems(document, mainUrl).map { it.toSearchResult() }
-
+        // TPDB lists announced titles too, dated up to years ahead; no site has those yet.
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val query = "jav?orderBy=${request.data.substringBefore('|')}&date=$today&date_operation=%3C%3D&per_page=$PER_PAGE&page=$page"
+        val sites = request.data.substringAfter('|', "").split(',')
+        val lists = coroutineScope {
+            sites.map { site ->
+                async { JavStreamParser.tpdbList(api(if (site.isEmpty()) query else "$query&site_id=$site")) }
+            }.awaitAll()
+        }
+        val titles = lists.flatMap { it.data }.let { all -> if (lists.size > 1) all.sortedByDescending { it.date } else all }
         return newHomePageResponse(
-            listOf(HomePageList(request.name, items)), hasNext = JavStreamParser.javdbHasNext(document)
+            listOf(HomePageList(request.name, cards(titles), isHorizontalImages = true)), hasNext = lists.any { it.links?.next != null }
         )
     }
 
     override suspend fun search(query: String, page: Int): SearchResponseList {
-        val encodedQuery = URLEncoder.encode(query.trim(), "UTF-8").replace("+", "%20")
-        val url = JavStreamParser.pageUrl("$mainUrl/search?q=$encodedQuery&f=all", page)
-
-        val document = app.get(url, headers = commonHeaders, interceptor = cloudflareInterceptor).document
-        val items = JavStreamParser.javdbItems(document, mainUrl).map { it.toSearchResult() }
-
-        if (items.isEmpty()) {
-            Log.w("JavStream", "Search list returned empty! URL: $url")
-        }
-
-        return newSearchResponseList(items, hasNext = JavStreamParser.javdbHasNext(document))
+        val q = URLEncoder.encode(JavStreamParser.tpdbQuery(query), "UTF-8")
+        val list = JavStreamParser.tpdbList(api("jav?q=$q&per_page=$PER_PAGE&page=$page"))
+        return newSearchResponseList(cards(list.data), hasNext = list.links?.next != null)
     }
 
-    private fun JavdbItem.toSearchResult(): SearchResponse =
-        newMovieSearchResponse(JavStreamParser.javdbName(this), url, TvType.NSFW) {
-            this.posterUrl = poster
+    private fun cards(titles: List<TpdbTitle>): List<SearchResponse> = JavStreamParser.tpdbCards(titles).map { title ->
+        newMovieSearchResponse(JavStreamParser.tpdbName(title), "$mainUrl/jav/${title.id}", TvType.NSFW) {
+            this.posterUrl = JavStreamParser.tpdbCover(title)
         }
+    }
 
-    override suspend fun load(url: String): LoadResponse? {
-        val document = app.get(url, headers = commonHeaders, interceptor = cloudflareInterceptor).document
-        val detail = JavStreamParser.javdbDetail(document, mainUrl) ?: return null
+    override suspend fun load(url: String): LoadResponse? = coroutineScope {
+        val id = JavStreamParser.tpdbId(url, mainUrl)
+            ?: throw ErrorLoadingException("Saved from the old JavDB catalog. Search for the title again.")
+        val similar = async {
+            try {
+                JavStreamParser.tpdbList(api("jav/$id/similar")).data
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(name, "Similar titles: ${e.message}")
+                emptyList()
+            }
+        }
+        val title = JavStreamParser.tpdbTitle(api("jav/$id")) ?: throw ErrorLoadingException("ThePornDB has no such title")
         JavStreamSources.warmMyPikPak()
-        val code = JavStreamParser.normalizeCode(detail.code)
+        val code = JavStreamParser.tpdbCode(title)
+        val related = similar.await().filter { JavStreamParser.tpdbCode(it) != code }
 
-        return newMovieLoadResponse(
-            JavStreamParser.javdbName(JavdbItem(url, detail.code, detail.title, null)),
-            url, TvType.NSFW, JavStreamLinks(url, code).toJson()
+        newMovieLoadResponse(
+            JavStreamParser.tpdbName(title), url, TvType.NSFW, JavStreamLinks(url, code).toJson()
         ) {
-            this.posterUrl = detail.poster
-            this.year = detail.year
-            this.tags = detail.tags
-            this.duration = detail.minutes
-            this.score = detail.rating?.let { Score.from5(it) }
-            this.recommendations = detail.related.map { it.toSearchResult() }
-            addActors(detail.actors.map { Actor(it) })
+            this.posterUrl = JavStreamParser.tpdbCover(title)
+            this.backgroundPosterUrl = title.background?.large
+            this.plot = title.description?.ifBlank { null }
+            this.year = title.date?.take(4)?.toIntOrNull()
+            this.tags = title.tags?.mapNotNull { it.name }
+            this.duration = title.duration?.let { it / 60 }?.takeIf { it > 0 }
+            this.recommendations = cards(related)
+            addActors(JavStreamParser.tpdbActors(title).map { (name, image) -> Actor(name, image) })
         }
     }
 
@@ -140,6 +166,8 @@ class JavStream : MainAPI() {
     }
 
     private companion object {
+        const val API = "https://api.theporndb.net"
+        const val PER_PAGE = 25 // the most /jav allows
         const val SOURCE_TIMEOUT_MS = 15_000L
     }
 }

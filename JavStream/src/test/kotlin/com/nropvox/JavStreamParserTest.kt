@@ -136,48 +136,72 @@ class JavStreamParserTest {
         assertNull(JavStreamParser.javhdStream(player))
     }
 
-    @Test fun javdbListCardsCarryCodeTitleAndCover() {
-        val base = "https://javdb.com"
-        val items = JavStreamParser.javdbItems(page("javdb-search-mida-605.html", base), base)
-        val first = items.first()
-        assertEquals("$base/v/1AWpaY", first.url)
-        assertEquals("MIDA-605", first.code)
-        assertTrue(first.title.startsWith("新人"))
-        assertEquals("https://c0.jdbstatic.com/covers/1a/1AWpaY.jpg", first.poster)
-        assertEquals("MIDA-605 ${first.title}", JavStreamParser.javdbName(first))
-        assertTrue(items.size > 1)
+    private fun json(name: String): String = javaClass.getResource("/javstream/$name")!!.readText()
+
+    private fun code(externalId: String, url: String? = null) =
+        JavStreamParser.tpdbCode(TpdbTitle(id = "x", externalId = externalId, url = url))
+
+    @Test fun tpdbExternalIdsBecomeTheCodesOtherSitesUse() {
+        val r18 = "https://r18.dev/videos/vod/movies/detail/-/id="
+        assertEquals("MIDA-605", code("mida-605"))
+        assertEquals("DHT-1384", code("dht-01384"))
+        assertEquals("HOD-014", code("hod-00014"))
+        assertEquals("XV-316", code("xv-000316"))
+        assertEquals("JDXO-55431", code("jdxo-00055431"))
+        assertEquals("VRKM-1950", code("vrkm-0195-0", "${r18}vrkm01950"))
+        assertEquals("DHT-1380", code("dht-0138-0", "${r18}dht01380/"))
+        assertEquals("MIDV-366", code("4midv-366"))
+        assertEquals("HEYZO-3819", code("hz-3819"))
     }
 
-    @Test fun javdbListsPageUntilThereIsNoNextLink() {
-        val base = "https://javdb.com"
-        assertTrue(JavStreamParser.javdbHasNext(page("javdb-censored.html", base)))
-        assertEquals(40, JavStreamParser.javdbItems(page("javdb-censored.html", base), base).size)
-        // Rankings are one page of 60.
-        assertFalse(JavStreamParser.javdbHasNext(page("javdb-ranking-censored.html", base)))
-        assertEquals(60, JavStreamParser.javdbItems(page("javdb-ranking-censored.html", base), base).size)
-        assertEquals("$base/censored", JavStreamParser.pageUrl("$base/censored", 1))
-        assertEquals("$base/censored?page=3", JavStreamParser.pageUrl("$base/censored", 3))
-        assertEquals("$base/search?q=a&f=all&page=2", JavStreamParser.pageUrl("$base/search?q=a&f=all", 2))
+    @Test fun tpdbCodesThatAreRightAlreadyStay() {
+        listOf("MIDA-005", "TSM-54", "MGOD-0001", "522DHT-0303", "300MIUM-1408", "3DSVR-1539", "CR-081014", "1P-060726", "TSSR-094-08")
+            .forEach { assertEquals(it, code(it.lowercase())) }
+        assertEquals("", JavStreamParser.tpdbCode(TpdbTitle(id = "x")))
     }
 
-    @Test fun javdbDetailGivesTheCodeTheOtherSitesAreSearchedBy() {
-        val base = "https://javdb.com"
-        val detail = JavStreamParser.javdbDetail(page("javdb-detail-mida-605.html", base), base)!!
-        assertEquals("MIDA-605", detail.code)
-        assertTrue(detail.title.startsWith("新人"))
-        assertEquals(2026, detail.year)
-        assertEquals(190, detail.minutes)
-        assertEquals(3.4, detail.rating!!, 0.001)
-        assertTrue("Big Tits" in detail.tags)
-        assertEquals("奥井千晴", detail.actors.first())
-        assertEquals("https://c0.jdbstatic.com/covers/1a/1AWpaY.jpg", detail.poster)
-        assertTrue(detail.related.isNotEmpty() && detail.related.all { it.url.startsWith("$base/v/") })
+    @Test fun tpdbSearchKeepsOneCardPerCode() {
+        val list = JavStreamParser.tpdbList(json("tpdb-search-midv-366.json"))
+        assertEquals(listOf("midv-366", "4midv-366"), list.data.take(2).map { it.externalId })
+        val cards = JavStreamParser.tpdbCards(list.data)
+        assertEquals(1, cards.count { JavStreamParser.tpdbCode(it) == "MIDV-366" })
+        assertEquals(list.data.size - 1, cards.size)
+        assertTrue(cards.all { JavStreamParser.tpdbCover(it)!!.startsWith("https://cdn.theporndb.net/") })
     }
 
-    @Test fun javdbFc2CodesBecomeFc2ppv() {
-        assertEquals("fc2ppv-5000545", JavStreamParser.normalizeCode("FC2-5000545"))
-        assertEquals("fc2ppv-5000545", JavStreamParser.normalizeCode("fc2ppv-5000545"))
-        assertEquals("MIDA-605", JavStreamParser.normalizeCode("MIDA-605"))
+    @Test fun tpdbPagesUntilThereIsNoNextLink() {
+        assertEquals("x", JavStreamParser.tpdbList("""{"data":[],"links":{"next":"x"},"meta":{}}""").links?.next)
+        assertNull(JavStreamParser.tpdbList("""{"data":[],"links":{"next":null}}""").links?.next)
+        assertNull(JavStreamParser.tpdbList("""{"data":[]}""").links) // `/similar` has no paging
+    }
+
+    @Test fun tpdbNamesStartWithTheCode() {
+        fun name(id: String, title: String) = JavStreamParser.tpdbName(TpdbTitle(id = "x", externalId = id, title = title))
+        assertEquals("DHT-1384 Married Woman's Affair", name("dht-01384", "DHT-01384: Married Woman's Affair"))
+        assertEquals("MIDV-366 Rookie", name("4midv-366", "4Midv-366 - Rookie"))
+        assertEquals("100TV-302 The Younger Sister!", name("100tv-302", "The Younger Sister!"))
+    }
+
+    @Test fun tpdbDetail() {
+        val title = JavStreamParser.tpdbTitle(json("tpdb-detail-mida-605.json"))!!
+        assertEquals("MIDA-605", JavStreamParser.tpdbCode(title))
+        assertEquals("MIDA-605 Newcomer, H-Cup College Student, Chiharu Okui Av Debut!", JavStreamParser.tpdbName(title))
+        assertEquals("2026-04-21", title.date)
+        assertEquals(11400, title.duration)
+        assertTrue(title.tags!!.any { it.name == "Big Tits" })
+        assertEquals(listOf("Haru Okuichi"), JavStreamParser.tpdbActors(title).map { it.first })
+        assertTrue(title.background!!.large!!.startsWith("https://cdn.theporndb.net/"))
+        assertEquals(title.background!!.medium, JavStreamParser.tpdbCover(title))
+        assertEquals("p", JavStreamParser.tpdbCover(TpdbTitle(id = "x", poster = "p")))
+    }
+
+    @Test fun tpdbPagesAndQueries() {
+        val base = "https://theporndb.net"
+        assertEquals("9433e244-8cdb", JavStreamParser.tpdbId("$base/jav/9433e244-8cdb", base))
+        assertNull(JavStreamParser.tpdbId("https://javdb.com/v/1AWpaY", base))
+        assertEquals("mida-605", JavStreamParser.tpdbQuery(" mida605 "))
+        assertEquals("mida 605", JavStreamParser.tpdbQuery("mida 605"))
+        assertEquals("chiharu okui", JavStreamParser.tpdbQuery("chiharu okui"))
     }
 
     @Test fun ltxjavSearchFindsTheCardByCodeAndTheEmbedHasThePlaylist() {
@@ -193,10 +217,10 @@ class JavStreamParserTest {
         assertNull(JavStreamParser.ltxjavStream("no player here"))
     }
 
-    @Test fun pikpakCatalogFindsJavdbCodesAndTheirFiles() {
+    @Test fun pikpakCatalogFindsCodesAndTheirFiles() {
         val index = PikCatalogIndex(MyPikPakParser.parseCatalog(javaClass.getResource("/javstream/pikpak-catalog-slice.json")!!.readText()))
-        // JavDB writes `MIUM-1480`, the share keeps `300MIUM-1480`.
-        assertEquals("300MIUM-1480", index.find(JavStreamParser.normalizeCode("MIUM-1480"))?.code)
+        // Written `MIUM-1480` elsewhere, the share keeps `300MIUM-1480`.
+        assertEquals("300MIUM-1480", index.find("MIUM-1480")?.code)
         assertNull(index.find("MIDA-605"))
         val folder = MyPikPakParser.folderIdFromPath(index.pathOf(index.find("MIUM-1480")!!.movie))
         assertTrue(folder.isNotBlank())
